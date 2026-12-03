@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Camera, ChevronDown, FileText, Globe2, KeyRound, Link2, LogIn, LogOut, Plus, Save, ShieldCheck, Trash2, Upload, Users, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Camera, Globe2, KeyRound, Link2, LogOut, Pencil, Plus, Save, Trash2, Upload, Users, X } from 'lucide-react'
+import { configured, request, supabaseUrl } from './supabase.js'
+import AdminLogin from './AdminLogin.jsx'
+import SiteSettingsEditor from './SiteSettingsEditor.jsx'
+import TeamCarousel from './TeamCarousel.jsx'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, '')
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-const configured = Boolean(supabaseUrl && supabaseKey)
 const mediaBucket = 'team-media'
 const sessionStorageKey = 'jambar-team-session'
 
@@ -12,7 +13,6 @@ const emptyProfile = () => ({
   last_name: '',
   position: '',
   bio: '',
-  cv_url: '',
   linkedin_url: '',
   portfolio_url: '',
   avatar_path: '',
@@ -24,35 +24,6 @@ function publicImage(path) {
   if (/^https?:\/\//i.test(path)) return path
   const encodedPath = path.split('/').map(encodeURIComponent).join('/')
   return `${supabaseUrl}/storage/v1/object/public/${mediaBucket}/${encodedPath}`
-}
-
-function describeError(payload, status) {
-  return payload?.message || payload?.error_description || payload?.error || payload?.details || `La requête a échoué (${status}).`
-}
-
-async function request(path, { token, method = 'GET', body, headers = {} } = {}) {
-  const response = await fetch(`${supabaseUrl}${path}`, {
-    method,
-    headers: {
-      apikey: supabaseKey,
-      Authorization: `Bearer ${token || supabaseKey}`,
-      ...(body instanceof File ? { 'Content-Type': body.type || 'application/octet-stream' } : {}),
-      ...(body && !(body instanceof File) ? { 'Content-Type': 'application/json' } : {}),
-      ...headers,
-    },
-    body: body instanceof File ? body : body ? JSON.stringify(body) : undefined,
-  })
-  const text = await response.text()
-  let payload = null
-  if (text) {
-    try {
-      payload = JSON.parse(text)
-    } catch {
-      payload = { message: text }
-    }
-  }
-  if (!response.ok) throw new Error(describeError(payload, response.status))
-  return payload
 }
 
 async function refreshSession(session) {
@@ -81,33 +52,6 @@ function safeUrl(value) {
   }
 }
 
-function TeamLogin({ onLogin, onClose, error, busy }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-
-  async function submit(event) {
-    event.preventDefault()
-    await onLogin(email, password)
-  }
-
-  return <div className="team-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <section className="team-dialog team-login" role="dialog" aria-modal="true" aria-labelledby="team-login-title">
-      <button className="team-icon-button team-dialog-close" type="button" onClick={onClose} aria-label="Fermer"><X size={20} /></button>
-      <span className="team-dialog-icon"><ShieldCheck size={23} /></span>
-      <p className="team-eyebrow">ESPACE ÉQUIPE</p>
-      <h2 id="team-login-title">Connexion administrateur</h2>
-      <p className="team-dialog-copy">Connectez-vous avec un compte autorisé pour gérer les profils et les photos de l’équipe.</p>
-      <form className="team-form" onSubmit={submit}>
-        <label>Email<input autoComplete="username" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        <label>Mot de passe<input autoComplete="current-password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-        {error && <p className="team-form-error" role="alert">{error}</p>}
-        <button className="team-button team-button-dark" type="submit" disabled={busy}><LogIn size={17} />{busy ? 'Connexion…' : 'Se connecter'}</button>
-      </form>
-      <p className="team-private-note">Seuls les administrateurs autorisés par la configuration Supabase peuvent enregistrer des modifications.</p>
-    </section>
-  </div>
-}
-
 function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
   const [draft, setDraft] = useState(profile)
   const [photo, setPhoto] = useState(null)
@@ -128,7 +72,7 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
 
   async function submit(event) {
     event.preventDefault()
-    const links = [draft.cv_url, draft.linkedin_url, draft.portfolio_url]
+    const links = [draft.linkedin_url, draft.portfolio_url]
     if (links.some((link) => !safeUrl(link))) {
       setValidationError('Chaque lien doit commencer par https:// ou http://.')
       return
@@ -161,10 +105,9 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
         <label>Poste au sein de l’entreprise<input required maxLength={140} placeholder="Ex. Directrice artistique" value={draft.position} onChange={(event) => update('position', event.target.value)} /></label>
         <label>À propos<textarea rows="3" maxLength={600} placeholder="Quelques mots sur son parcours et son expertise…" value={draft.bio || ''} onChange={(event) => update('bio', event.target.value)} /></label>
         <div className="team-field-grid">
-          <label>CV — lien vers le document<input type="url" inputMode="url" placeholder="https://" value={draft.cv_url || ''} onChange={(event) => update('cv_url', event.target.value)} /></label>
           <label>LinkedIn<input type="url" inputMode="url" placeholder="https://linkedin.com/in/…" value={draft.linkedin_url || ''} onChange={(event) => update('linkedin_url', event.target.value)} /></label>
+          <label>Portfolio ou site<input type="url" inputMode="url" placeholder="https://" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} /></label>
         </div>
-        <label>Portfolio<input type="url" inputMode="url" placeholder="https://" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} /></label>
         {(validationError || error) && <p className="team-form-error" role="alert">{validationError || error}</p>}
         <footer className="team-editor-actions">
           {!isNew && <button className="team-button team-button-danger" type="button" disabled={busy} onClick={() => onDelete(profile)}><Trash2 size={16} />Supprimer</button>}
@@ -176,43 +119,98 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
   </div>
 }
 
-function ProfileCard({ profile, isAdmin, onEdit, onMove, canMoveUp, canMoveDown }) {
-  const [expanded, setExpanded] = useState(false)
+const initials = (profile) => `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase()
+
+// La fiche s'incline vers le pointeur ; au doigt, c'est l'oscillation CSS qui montre le relief.
+function tiltCard(event) {
+  if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const el = event.currentTarget
+  const box = el.getBoundingClientRect()
+  const x = (event.clientX - box.left) / box.width
+  const y = (event.clientY - box.top) / box.height
+  el.style.setProperty('--ry', `${(x - 0.5) * 18}deg`)
+  el.style.setProperty('--rx', `${(0.5 - y) * 14}deg`)
+  el.style.setProperty('--gx', `${x * 100}%`)
+  el.style.setProperty('--gy', `${y * 100}%`)
+}
+
+function resetTilt(event) {
+  event.currentTarget.style.setProperty('--rx', '0deg')
+  event.currentTarget.style.setProperty('--ry', '0deg')
+}
+
+function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMoveDown }) {
+  const [open, setOpen] = useState(false)
+  const [clamped, setClamped] = useState(false)
+  const bio = useRef(null)
   const fullName = `${profile.first_name} ${profile.last_name}`.trim()
 
-  return <article className={`team-card${expanded ? ' is-expanded' : ''}`}>
-    <div className="team-card-photo">
-      {profile.avatar_path
-        ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
-        : <div className="team-avatar-placeholder" aria-label="Photo non renseignée"><Users size={36} strokeWidth={1.2} /></div>}
+  // « Lire la suite » seulement si la bio dépasse vraiment les 3 lignes à la largeur affichée.
+  useEffect(() => {
+    const el = bio.current
+    if (!el) return undefined
+    const check = () => { if (!el.classList.contains('is-open')) setClamped(el.scrollHeight > el.clientHeight + 1) }
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [profile.bio])
+
+  return <article className="team-card" style={{ '--card-delay': `${Math.min(index, 8) * 70}ms`, '--sway-delay': `${index * -2.3}s` }}>
+    <div className="team-card-photo" onPointerMove={tiltCard} onPointerLeave={resetTilt}>
+      <div className="team-card-stage">
+        <div className="team-card-sway">
+          <div className="team-card-face">
+            {profile.avatar_path
+              ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
+              : <div className="team-avatar-placeholder" />}
+          </div>
+          {profile.avatar_path
+            ? <span className="team-card-frame" aria-hidden="true" />
+            : <div className="team-avatar-depth" aria-hidden="true">
+              <span className="team-avatar-ring" />
+              <i /><i /><i /><i /><i />
+              <span className="team-avatar-initials">{initials(profile)}</span>
+            </div>}
+          <span className="team-card-glare" aria-hidden="true" />
+          <span className="team-card-stripe" aria-hidden="true" />
+        </div>
+      </div>
       {isAdmin && <div className="team-card-admin">
         <button className="team-icon-button" type="button" onClick={() => onMove(profile, -1)} disabled={!canMoveUp} aria-label={`Monter ${fullName}`}><ArrowUp size={16} /></button>
         <button className="team-icon-button" type="button" onClick={() => onMove(profile, 1)} disabled={!canMoveDown} aria-label={`Descendre ${fullName}`}><ArrowDown size={16} /></button>
-        <button className="team-icon-button" type="button" onClick={() => onEdit(profile)} aria-label={`Modifier ${fullName}`}><Save size={16} /></button>
+        <button className="team-icon-button" type="button" onClick={() => onEdit(profile)} aria-label={`Modifier ${fullName}`}><Pencil size={15} /></button>
       </div>}
     </div>
     <div className="team-card-copy">
-      <div className="team-card-index">JX / {String(profile.sort_order + 1).padStart(2, '0')}</div>
+      <div className="team-card-index">JX / {String(index + 1).padStart(2, '0')}</div>
       <h2>{fullName}</h2>
       <p className="team-card-position">{profile.position}</p>
-      <button className="team-profile-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
-        {expanded ? 'Masquer le profil' : 'Voir le profil'} <ChevronDown className={expanded ? 'rotated' : ''} size={16} />
-      </button>
-      {expanded && <div className="team-profile-details">
-        {profile.bio && <p>{profile.bio}</p>}
-        <div className="team-profile-links">
-          {profile.cv_url && <a href={profile.cv_url} target="_blank" rel="noreferrer"><FileText size={16} /> CV <ArrowUpRight size={13} /></a>}
-          {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer"><Link2 size={16} /> LinkedIn <ArrowUpRight size={13} /></a>}
-          {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer"><Globe2 size={16} /> Portfolio <ArrowUpRight size={13} /></a>}
-          {!profile.bio && !profile.cv_url && !profile.linkedin_url && !profile.portfolio_url && <span className="team-no-links">Profil en cours de complétion.</span>}
-        </div>
+      {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'}>{profile.bio}</p>}
+      {(clamped || open) && <button className="team-card-more" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Réduire' : 'Lire la suite'}</button>}
+      {(profile.linkedin_url || profile.portfolio_url) && <div className="team-profile-links">
+        {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer"><Link2 size={15} /> LinkedIn <ArrowUpRight size={13} /></a>}
+        {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer"><Globe2 size={15} /> Portfolio <ArrowUpRight size={13} /></a>}
       </div>}
     </div>
   </article>
 }
 
-export function TeamAccessLink() {
-  return <a className="team-access-link" href="/equipe"><Users size={15} /> L’équipe <ArrowUpRight size={13} /></a>
+// Raccourci flottant vers l'équipe : il s'efface sur le pied de page, qui contient déjà le lien.
+export function TeamAccessLink({ label = 'L’équipe' }) {
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    const footer = document.querySelector('.site-footer')
+    if (!footer) return undefined
+    const observer = new IntersectionObserver(([entry]) => setHidden(entry.isIntersecting))
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [])
+
+  return <a className={hidden ? 'team-access-link is-hidden' : 'team-access-link'} href="/equipe" tabIndex={hidden ? -1 : undefined} aria-hidden={hidden || undefined}>
+    <Users size={15} /> {label} <ArrowUpRight size={13} />
+  </a>
 }
 
 export function PasswordRecoveryHandler() {
@@ -280,13 +278,13 @@ export function PasswordRecoveryHandler() {
       {complete
         ? <>
           <p className="team-dialog-copy">Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter à l’espace équipe.</p>
-          <a className="team-button team-button-dark" href="/equipe">Aller à la connexion</a>
+          <a className="team-button team-button-dark" href="/jx-admin">Aller à la connexion</a>
         </>
         : recovery.error
           ? <>
             <p className="team-form-error" role="alert">{recovery.error}</p>
             <p className="team-dialog-copy">Le lien ne permet pas de modifier le mot de passe. Demandez un nouveau lien de récupération.</p>
-            <a className="team-button team-button-dark" href="/equipe">Retour à l’équipe</a>
+            <a className="team-button team-button-dark" href="/jx-admin">Retour à la connexion</a>
           </>
           : <form className="team-form" onSubmit={submit}>
             <p className="team-dialog-copy">Choisissez un nouveau mot de passe pour votre compte administrateur.</p>
@@ -299,11 +297,12 @@ export function PasswordRecoveryHandler() {
   </div>
 }
 
-export default function TeamPage() {
+export default function TeamPage({ mode = 'public' }) {
+  const adminMode = mode === 'admin'
   const [profiles, setProfiles] = useState([])
   const [coverPath, setCoverPath] = useState('')
   const [session, setSession] = useState(null)
-  const [loginOpen, setLoginOpen] = useState(false)
+  const [checkingSession, setCheckingSession] = useState(adminMode)
   const [editorProfile, setEditorProfile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [pageError, setPageError] = useState('')
@@ -315,10 +314,19 @@ export default function TeamPage() {
   const coverImage = useMemo(() => publicImage(coverPath), [coverPath])
 
   useEffect(() => {
+    if (adminMode) {
+      document.title = 'Administration | J@mbAR_Xarala'
+      const robots = document.createElement('meta')
+      robots.name = 'robots'
+      robots.content = 'noindex, nofollow'
+      document.head.appendChild(robots)
+      return () => robots.remove()
+    }
     document.title = 'Notre équipe | J@mbAR_Xarala'
     const description = document.querySelector('meta[name="description"]')
     if (description) description.content = 'Découvrez les talents qui font vivre J@mbAR_Xarala, bureau d’innovation numérique basé à Dakar.'
-  }, [])
+    return undefined
+  }, [adminMode])
 
   const loadContent = useCallback(async () => {
     if (!configured) {
@@ -340,7 +348,10 @@ export default function TeamPage() {
 
   useEffect(() => {
     loadContent()
-    if (!configured) return undefined
+    if (!adminMode || !configured) {
+      setCheckingSession(false)
+      return undefined
+    }
     let cancelled = false
     async function restoreSession() {
       let stored
@@ -348,7 +359,6 @@ export default function TeamPage() {
         stored = JSON.parse(sessionStorage.getItem(sessionStorageKey) || 'null')
       } catch {
         sessionStorage.removeItem(sessionStorageKey)
-        if (!cancelled) setPageError('La session enregistrée est invalide. Veuillez vous reconnecter.')
         return
       }
       if (!stored?.access_token) return
@@ -356,17 +366,18 @@ export default function TeamPage() {
         const current = stored.expires_at && stored.expires_at > Math.floor(Date.now() / 1000) + 60
           ? stored
           : await refreshSession(stored)
-        if (!current) throw new Error('La session a expiré.')
+        if (!current) throw new Error('session expirée')
         const admins = await request(`/rest/v1/team_admins?select=user_id&user_id=eq.${encodeURIComponent(current.user?.id || '')}`, { token: current.access_token })
-        if (!admins?.length) throw new Error('Ce compte n’est pas autorisé à gérer l’équipe.')
+        if (!admins?.length) throw new Error('compte non autorisé')
         if (!cancelled) setSession(current)
-      } catch (error) {
-        if (!cancelled) setPageError(`Impossible de vérifier les droits administrateur : ${error.message}`)
+      } catch {
+        sessionStorage.removeItem(sessionStorageKey)
+        if (!cancelled) setLoginError('Votre session a expiré. Reconnectez-vous.')
       }
     }
-    restoreSession()
+    restoreSession().finally(() => { if (!cancelled) setCheckingSession(false) })
     return () => { cancelled = true }
-  }, [loadContent])
+  }, [adminMode, loadContent])
 
   async function ensureSession() {
     if (session?.expires_at && session.expires_at > Math.floor(Date.now() / 1000) + 60) return session
@@ -382,7 +393,10 @@ export default function TeamPage() {
     try {
       const result = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })
       const admins = await request(`/rest/v1/team_admins?select=user_id&user_id=eq.${encodeURIComponent(result.user.id)}`, { token: result.access_token })
-      if (!admins?.length) throw new Error('Ce compte ne fait pas partie des administrateurs autorisés.')
+      if (!admins?.length) {
+        await request('/auth/v1/logout', { token: result.access_token, method: 'POST' }).catch(() => {})
+        throw new Error('not-admin')
+      }
       const next = {
         access_token: result.access_token,
         refresh_token: result.refresh_token,
@@ -391,9 +405,11 @@ export default function TeamPage() {
       }
       sessionStorage.setItem(sessionStorageKey, JSON.stringify(next))
       setSession(next)
-      setLoginOpen(false)
     } catch (error) {
-      setLoginError(`Connexion impossible : ${error.message}`)
+      console.error('Connexion admin refusée :', error)
+      const refused = error.message === 'not-admin' || /invalid login credentials|email not confirmed/i.test(error.message)
+      // Message identique que le compte n’existe pas ou ne soit pas admin : on ne donne aucun indice.
+      setLoginError(refused ? 'Email ou mot de passe incorrect.' : 'Connexion impossible pour le moment. Réessayez dans un instant.')
     } finally {
       setBusy(false)
     }
@@ -439,7 +455,6 @@ export default function TeamPage() {
         last_name: draft.last_name.trim(),
         position: draft.position.trim(),
         bio: (draft.bio || '').trim(),
-        cv_url: draft.cv_url?.trim() || null,
         linkedin_url: draft.linkedin_url?.trim() || null,
         portfolio_url: draft.portfolio_url?.trim() || null,
         avatar_path: avatarPath || null,
@@ -528,18 +543,23 @@ export default function TeamPage() {
     }
   }
 
+  if (adminMode && !isAdmin) {
+    if (checkingSession) return <main className="admin-login admin-checking" aria-busy="true" />
+    return <AdminLogin onLogin={login} busy={busy} error={loginError} />
+  }
+
   return <main className="team-page professional-site">
     <div className="team-topline"><a href="/" className="team-back-link"><ArrowLeft size={15} /> Retour au site</a><a href="/" className="team-wordmark">J@mbAR<span>_Xarala</span></a><div className="team-account">
       {isAdmin
-        ? <button className="team-account-button" type="button" onClick={logout}><LogOut size={15} /> Déconnexion</button>
-        : <button className="team-account-button" type="button" disabled={!configured} title={!configured ? 'La configuration Supabase est requise pour gérer les profils.' : undefined} onClick={() => { setLoginError(''); setLoginOpen(true) }}><ShieldCheck size={15} /> Accès équipe</button>}
+        ? <><span className="team-admin-badge">Mode édition</span><button className="team-account-button" type="button" onClick={logout}><LogOut size={15} /> Déconnexion</button></>
+        : <a className="team-account-button" href="/#contact">Nous contacter <ArrowUpRight size={14} /></a>}
     </div></div>
 
     <section className="team-hero">
       {coverImage && <img className="team-cover-image" src={coverImage} alt="Photo de couverture de l’équipe Jambar-Xarala" />}
       <div className="team-hero-shade" />
       <div className="team-hero-content">
-        <p className="team-eyebrow"><span />NOTRE ÉQUIPE · DAKAR, SÉNÉGAL</p>
+        <p className="team-eyebrow">Notre équipe · Dakar, Sénégal</p>
         <h1>Les talents<br />derrière <em>l’impact.</em></h1>
         <p className="team-hero-copy">Des esprits curieux, des expertises complémentaires et une conviction partagée : le numérique peut faire avancer les idées qui comptent.</p>
         <div className="team-hero-meta"><span>J@mbAR_Xarala</span><span>{String(profiles.length).padStart(2, '0')} membres</span></div>
@@ -553,7 +573,7 @@ export default function TeamPage() {
 
     <section className="team-roster" aria-labelledby="team-heading">
       <div className="team-roster-heading">
-        <div><p className="team-eyebrow">LES VISAGES DE JX <span>—</span> {String(profiles.length).padStart(2, '0')}</p><h2 id="team-heading">Une équipe,<br /><em>une même ambition.</em></h2></div>
+        <div><p className="team-eyebrow">Les visages de JX / {String(profiles.length).padStart(2, '0')}</p><h2 id="team-heading">Une équipe,<br /><em>une même ambition.</em></h2></div>
         <div className="team-roster-aside"><p>Conseil, design et ingénierie réunis autour de projets qui ont du sens. Découvrez les personnes qui font vivre J@mbAR_Xarala.</p>
           {isAdmin && <button className="team-button team-button-dark" type="button" onClick={() => { setEditorError(''); setEditorProfile({ ...emptyProfile(), sort_order: profiles.length }) }}><Plus size={17} />Ajouter un membre</button>}
         </div>
@@ -564,10 +584,14 @@ export default function TeamPage() {
         <p>Les profils seront publiés ici. Revenez découvrir les personnes qui imaginent et construisent les solutions de J@mbAR_Xarala.</p>
         {isAdmin && <button className="team-button team-button-dark" type="button" onClick={() => { setEditorError(''); setEditorProfile({ ...emptyProfile(), sort_order: 0 }) }}><Plus size={17} />Ajouter le premier profil</button>}
       </div>}
-      {profiles.length > 0 && <div className="team-grid">
+      {profiles.length > 0 && !isAdmin && <TeamCarousel label="Membres de l’équipe">
+        {profiles.map((profile, index) => <ProfileCard key={profile.id} profile={profile} index={index} />)}
+      </TeamCarousel>}
+      {profiles.length > 0 && isAdmin && <div className="team-grid">
         {profiles.map((profile, index) => <ProfileCard
           key={profile.id}
           profile={profile}
+          index={index}
           isAdmin={isAdmin}
           onEdit={(item) => { setEditorError(''); setEditorProfile(item) }}
           onMove={moveProfile}
@@ -577,9 +601,10 @@ export default function TeamPage() {
       </div>}
     </section>
 
+    {isAdmin && <SiteSettingsEditor getSession={ensureSession} />}
+
     <footer className="team-footer"><a href="/" className="team-wordmark">J@mbAR<span>_Xarala</span></a><p>Le numérique qui fait avancer.</p><a href="/#contact">Parlons de vos projets <ArrowUpRight size={15} /></a></footer>
 
-    {loginOpen && <TeamLogin onLogin={login} onClose={() => setLoginOpen(false)} error={loginError} busy={busy} />}
     {editorProfile && <ProfileEditor profile={editorProfile} onSave={saveProfile} onDelete={deleteProfile} onClose={() => setEditorProfile(null)} busy={busy} error={editorError} />}
   </main>
 }

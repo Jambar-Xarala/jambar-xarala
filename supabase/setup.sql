@@ -134,3 +134,74 @@ create policy "Team admins can delete team media"
 grant select on public.team_profiles, public.team_settings to anon, authenticated;
 grant insert, update, delete on public.team_profiles, public.team_settings to authenticated;
 grant select on public.team_admins to authenticated;
+
+-- Demandes envoyées par le formulaire de contact du site.
+-- Tout visiteur peut en envoyer une, seuls les admins de l'équipe peuvent les lire ou les supprimer.
+create table if not exists public.contact_requests (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 120),
+  email text not null check (char_length(email) <= 254 and email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  message text not null check (char_length(btrim(message)) between 1 and 4000),
+  language text not null default 'fr' check (language in ('fr', 'en')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.contact_requests enable row level security;
+
+drop policy if exists "Anyone can send a contact request" on public.contact_requests;
+create policy "Anyone can send a contact request"
+  on public.contact_requests for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "Team admins can read contact requests" on public.contact_requests;
+create policy "Team admins can read contact requests"
+  on public.contact_requests for select
+  to authenticated
+  using ((select public.is_team_admin()));
+
+drop policy if exists "Team admins can delete contact requests" on public.contact_requests;
+create policy "Team admins can delete contact requests"
+  on public.contact_requests for delete
+  to authenticated
+  using ((select public.is_team_admin()));
+
+-- Un visiteur ne peut remplir que ces 4 colonnes (ni l'id, ni la date).
+revoke all on public.contact_requests from anon, authenticated;
+grant insert (name, email, message, language) on public.contact_requests to anon, authenticated;
+grant select, delete on public.contact_requests to authenticated;
+
+-- Coordonnées et mentions légales affichées sur le site, modifiables depuis /jx-admin.
+create table if not exists public.site_settings (
+  id integer primary key check (id = 1),
+  contact_email text not null default 'contact@jambarxarala2026.com' check (char_length(contact_email) <= 254 and contact_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  phone text not null default '77 927 07 07' check (char_length(btrim(phone)) between 6 and 40),
+  address text not null default 'Ouakam, Cité ASECNA, Villa n°16' check (char_length(btrim(address)) between 3 and 200),
+  city text not null default 'Dakar' check (char_length(btrim(city)) between 2 and 80),
+  ninea text not null default '013031943' check (char_length(btrim(ninea)) between 3 and 40),
+  rccm text not null default 'SN DKR 2026 A 16508' check (char_length(btrim(rccm)) between 3 and 60),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.site_settings (id)
+values (1)
+on conflict (id) do nothing;
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "Anyone can read site settings" on public.site_settings;
+create policy "Anyone can read site settings"
+  on public.site_settings for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Team admins can update site settings" on public.site_settings;
+create policy "Team admins can update site settings"
+  on public.site_settings for update
+  to authenticated
+  using ((select public.is_team_admin()))
+  with check ((select public.is_team_admin()));
+
+revoke all on public.site_settings from anon, authenticated;
+grant select on public.site_settings to anon, authenticated;
+grant update (contact_email, phone, address, city, ninea, rccm, updated_at) on public.site_settings to authenticated;

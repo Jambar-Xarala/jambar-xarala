@@ -1,8 +1,48 @@
 {
   "rewrites": [
-    { "source": "/a-propos", "destination": "/" },
-    { "source": "/a-propos/", "destination": "/" },
-    { "source": "/equipe", "destination": "/" },
-    { "source": "/equipe/", "destination": "/" }
+    {
+      "source": "/a-propos",
+      "destination": "/"
+    },
+    {
+      "source": "/a-propos/",
+      "destination": "/"
+    },
+    {
+      "source": "/equipe",
+      "destination": "/"
+    },
+    {
+      "source": "/equipe/",
+      "destination": "/"
+    },
+    {
+      "source": "/jx-admin",
+      "destination": "/"
+    },
+    {
+      "source": "/jx-admin/",
+      "destination": "/"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/jx-admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/jx-admin/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
   ]
 }

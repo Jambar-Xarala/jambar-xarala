@@ -1,35 +1,53 @@
-# Jambar-Xarala team page setup
+# Configuration Supabase de J@mbAR_Xarala
 
-The public page is available at `/equipe`. Anyone can view published profiles and the team cover photo. Only Supabase users explicitly added to `public.team_admins` can edit profiles or upload images; the database and Storage policies enforce this even if someone bypasses the website UI.
+Le site utilise Supabase pour :
 
-## 1. Configure Supabase
+- les fiches de l'équipe et la photo de couverture, affichées sur `/equipe` ;
+- les demandes envoyées par le formulaire de contact (table `contact_requests`) ;
+- les coordonnées et mentions légales affichées dans la section contact et le pied de page (table `site_settings`) ;
+- la connexion des administrateurs sur `/jx-admin`.
 
-1. In the Supabase SQL Editor, run [`setup.sql`](./setup.sql).
-2. In **Project Settings → API**, copy the project URL and the publishable/anon key. Never use or expose a `service_role` key in this website.
-3. Add these values to a local `.env.local` file (copy the key names from the root `.env.example`):
+Seuls les comptes ajoutés dans `public.team_admins` peuvent modifier ces contenus. Les règles RLS de la base et de Storage l'imposent, même si quelqu'un contourne l'interface du site.
+
+## 1. Préparer la base
+
+1. Dans **SQL Editor**, exécutez [`setup.sql`](./setup.sql). Le script peut être relancé sans perte de données : relancez-le après chaque mise à jour du site qui le modifie.
+2. Dans **Project Settings → API**, copiez l'URL du projet et la clé publishable/anon. N'utilisez jamais la clé `service_role` dans ce site.
+3. Renseignez ces deux valeurs (noms des clés dans `.env.example` à la racine) :
+   - dans `.env.local` pour le développement (`npm run dev`) ;
+   - dans `.env` pour Docker (`docker compose`) ;
+   - dans **Vercel → Project → Settings → Environment Variables**, pour Production et Preview, puis redéployez.
 
    ```env
-   VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+   VITE_SUPABASE_URL=https://VOTRE_PROJET.supabase.co
+   VITE_SUPABASE_ANON_KEY=VOTRE_CLE_PUBLISHABLE_OU_ANON
    ```
 
-4. Add the same two variables in **Vercel → Project → Settings → Environment Variables**, for Production and Preview, then redeploy.
+4. Dans **Authentication → URL Configuration → Redirect URLs**, ajoutez `https://VOTRE-DOMAINE/jx-admin` (et `http://localhost:5173/jx-admin` pour tester en local). C'est l'adresse où ramène le lien « Mot de passe oublié ».
 
-## 2. Create authorized editors
+## 2. Créer les administrateurs
 
-1. In Supabase **Authentication → Users**, create an account for each person allowed to manage the team page. Use the invite flow rather than sharing passwords.
-2. Copy each user's UUID from the Users list.
-3. In the SQL Editor, add each UUID:
+1. Dans **Authentication → Users**, créez un compte pour chaque personne autorisée. Utilisez l'invitation par email plutôt que de partager un mot de passe.
+2. Copiez l'UUID de chaque compte dans la liste des utilisateurs.
+3. Dans SQL Editor, ajoutez chaque UUID :
 
    ```sql
    insert into public.team_admins (user_id)
-   values ('AUTH_USER_UUID');
+   values ('UUID_DU_COMPTE');
    ```
 
-Only these accounts can save profile or photo changes. Creating a normal Supabase account alone does not grant editing rights.
+Un compte Supabase ordinaire ne donne aucun droit de modification : il est refusé à la connexion sur `/jx-admin`.
 
-## 3. Add the team
+## 3. Gérer le site depuis `/jx-admin`
 
-Open `/equipe`, choose **Accès équipe**, sign in, and use **Ajouter un membre** to publish each person's information and photo. Use **Ajouter une photo d’équipe** to set the cover. The page has no six-member limit; profiles can be reordered, edited, and removed from the same interface.
+Cette page n'est liée nulle part sur le site public et n'est pas indexée par les moteurs de recherche. Une fois connecté :
 
-The page starts empty rather than publishing invented names or personal information. Only add profile details and photos with the person's approval. Profile links and the CV link are public when published.
+- **Ajouter un membre** publie une fiche (photo, poste, bio, liens LinkedIn et portfolio). Les fiches se réordonnent, se modifient et se suppriment depuis la même page. Sur `/equipe`, le public les voit dans un carrousel.
+- **Ajouter une photo d'équipe** change l'image de couverture.
+- **Coordonnées & mentions légales** modifie l'email, le numéro commercial, l'adresse, la ville, le NINEA et le RCCM affichés sur toutes les pages.
+
+La page équipe démarre vide plutôt que d'afficher des noms inventés. N'ajoutez une fiche et une photo qu'avec l'accord de la personne : tout ce qui est publié est public.
+
+## 4. Lire les demandes de contact
+
+Les messages du formulaire arrivent dans **Table Editor → contact_requests** (nom, email, message, langue du site, date). Les visiteurs peuvent seulement en envoyer ; la lecture et la suppression sont réservées aux administrateurs. Aucun email n'est envoyé automatiquement : consultez la table régulièrement.

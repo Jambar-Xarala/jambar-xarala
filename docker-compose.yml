@@ -1,0 +1,20 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Lues dans .env (voir .env.example) : elles sont intégrées au site au moment du build.
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?Renseignez VITE_SUPABASE_URL dans .env}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?Renseignez VITE_SUPABASE_ANON_KEY dans .env}
+    image: jambar-xarala-web:latest
+    ports:
+      # Publié seulement en local : le Nginx du serveur reçoit le trafic public et le transmet ici.
+      - "127.0.0.1:${PORT:-8091}:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
