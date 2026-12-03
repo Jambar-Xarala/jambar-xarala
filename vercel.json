@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/a-propos", "destination": "/" },
-    { "source": "/a-propos/", "destination": "/" }
+    { "source": "/a-propos/", "destination": "/" },
+    { "source": "/equipe", "destination": "/" },
+    { "source": "/equipe/", "destination": "/" }
   ]
 }
