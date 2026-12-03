@@ -89,15 +89,13 @@ const translations = {
     projectsTitle: 'Des projets qui',
     projectsAccent: 'prennent vie.',
     projectsCopy: 'Chaque réalisation est une rencontre entre une ambition, un usage et une technologie bien choisie. Voici les projets que nous sommes fiers d’avoir fait avancer.',
-    previewTitle: 'La confiance|en mouvement.',
-    previewCopy: 'Une expérience digitale pensée pour connecter les bonnes personnes aux bonnes opportunités.',
-    previewCountry: 'SÉNÉGAL',
-    projectKind: 'Projet client · 01',
-    projectType: 'Plateforme digitale',
-    projectTitle: 'Tendo, une plateforme',
-    projectAccent: 'qui rapproche.',
-    projectCopy: 'Nous avons accompagné la conception d’une expérience digitale claire, rassurante et accessible. Tendo traduit une ambition simple : rendre les échanges plus fluides et la confiance plus visible, dans une interface pensée pour les usages d’aujourd’hui.',
-    projectTags: ['UX / UI', 'Produit web', 'Développement'],
+    projectKind: 'Conçu & développé par l’équipe · 01',
+    projectType: 'Marketplace',
+    projectImageAlt: 'Logo de Tendo, marketplace conçue et développée par J@mbAR_Xarala',
+    projectTitle: 'Tendo, la marketplace',
+    projectAccent: 'imaginée par JX.',
+    projectCopy: 'Tendo est une marketplace conçue et développée de bout en bout par l’équipe J@mbAR_Xarala. Elle facilite la rencontre entre offres et besoins grâce à une expérience claire, accessible et pensée pour fluidifier les échanges. De l’idée à la réalisation web, notre équipe a porté le projet avec l’ambition d’apporter une vraie valeur ajoutée et de faire de Tendo un outil incontournable de son marché.',
+    projectTags: ['Marketplace', 'UX / UI', 'Développement intégral'],
     viewProject: 'Voir le projet',
     comingSoon: 'Prochainement',
     comingCopy: 'D’autres projets réalisés par le bureau seront présentés ici.',
@@ -230,15 +228,13 @@ const translations = {
     projectsTitle: 'Projects that',
     projectsAccent: 'come to life.',
     projectsCopy: 'Each project brings together an ambition, a real use and well-chosen technology. Here are the projects we are proud to have moved forward.',
-    previewTitle: 'Trust|in motion.',
-    previewCopy: 'A digital experience designed to connect the right people with the right opportunities.',
-    previewCountry: 'SENEGAL',
-    projectKind: 'Client project · 01',
-    projectType: 'Digital platform',
-    projectTitle: 'Tendo, a platform',
-    projectAccent: 'that brings people together.',
-    projectCopy: 'We supported the design of a clear, reassuring and accessible digital experience. Tendo reflects a simple ambition: make exchanges smoother and trust more visible, in an interface built for today’s uses.',
-    projectTags: ['UX / UI', 'Web product', 'Development'],
+    projectKind: 'Designed & developed by our team · 01',
+    projectType: 'Marketplace',
+    projectImageAlt: 'Tendo logo, a marketplace designed and developed by J@mbAR_Xarala',
+    projectTitle: 'Tendo, the marketplace',
+    projectAccent: 'built by JX.',
+    projectCopy: 'Tendo is a marketplace designed and developed end to end by the J@mbAR_Xarala team. It brings offers and needs together through a clear, accessible experience built to make exchanges smoother. From the initial idea to the web product, our team delivered the project with the ambition to create lasting value and make Tendo a go-to platform in its market.',
+    projectTags: ['Marketplace', 'UX / UI', 'End-to-end development'],
     viewProject: 'View project',
     comingSoon: 'Coming soon',
     comingCopy: 'More projects delivered by the office will be showcased here.',
@@ -499,11 +495,11 @@ function App() {
             <p>{t.projectsCopy}</p>
           </div>
           <article className="featured-project">
-            <div className="project-preview">
-              <div className="preview-top"><span className="preview-dot red" /><span className="preview-dot yellow" /><span className="preview-dot green" /><small>tendo.sn</small></div>
-              <div className="preview-body"><span className="preview-kicker">TENDO</span><strong>{lines(t.previewTitle)}</strong><span className="preview-line" /><small>{t.previewCopy}</small></div>
-              <div className="preview-footer"><span>{t.previewCountry}</span><span>2026 / JX</span></div>
-            </div>
+            <figure className="project-preview">
+              <span className="project-preview-label">TENDO · {t.projectType}</span>
+              <img src="/tendo-logo.png" alt={t.projectImageAlt} />
+              <figcaption>J@mbAR_Xarala · Dakar</figcaption>
+            </figure>
             <div className="featured-project-copy">
               <div className="project-meta"><span>{t.projectKind}</span><span>{t.projectType}</span></div>
               <h3>{t.projectTitle}<br /><em>{t.projectAccent}</em></h3>
