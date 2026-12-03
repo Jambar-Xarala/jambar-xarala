@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Camera, ChevronDown, FileText, Globe2, Link2, LogIn, LogOut, Plus, Save, ShieldCheck, Trash2, Upload, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Camera, ChevronDown, FileText, Globe2, KeyRound, Link2, LogIn, LogOut, Plus, Save, ShieldCheck, Trash2, Upload, Users, X } from 'lucide-react'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, '')
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -213,6 +213,90 @@ function ProfileCard({ profile, isAdmin, onEdit, onMove, canMoveUp, canMoveDown 
 
 export function TeamAccessLink() {
   return <a className="team-access-link" href="/equipe"><Users size={15} /> L’équipe <ArrowUpRight size={13} /></a>
+}
+
+export function PasswordRecoveryHandler() {
+  const [recovery, setRecovery] = useState(null)
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [complete, setComplete] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1))
+    const type = params.get('type')
+    const accessToken = params.get('access_token')
+    const authError = params.get('error_description') || params.get('error')
+    if (type !== 'recovery' && !authError) return
+
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+    setRecovery({
+      accessToken: type === 'recovery' ? accessToken : null,
+      error: authError || '',
+    })
+  }, [])
+
+  async function submit(event) {
+    event.preventDefault()
+    setError('')
+    if (!recovery?.accessToken) {
+      setError('Le lien de récupération est invalide ou a expiré. Demandez un nouveau lien.')
+      return
+    }
+    if (password.length < 8) {
+      setError('Choisissez un mot de passe de 8 caractères minimum.')
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Les deux mots de passe ne correspondent pas.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      await request('/auth/v1/user', {
+        token: recovery.accessToken,
+        method: 'PUT',
+        body: { password },
+      })
+      setComplete(true)
+      setPassword('')
+      setConfirmPassword('')
+    } catch (requestError) {
+      setError(`Modification impossible : ${requestError.message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!recovery) return null
+
+  return <div className="team-dialog-backdrop">
+    <section className="team-dialog team-login" role="dialog" aria-modal="true" aria-labelledby="team-recovery-title">
+      <span className="team-dialog-icon"><KeyRound size={23} /></span>
+      <p className="team-eyebrow">SÉCURITÉ DU COMPTE</p>
+      <h2 id="team-recovery-title">Nouveau mot de passe</h2>
+      {complete
+        ? <>
+          <p className="team-dialog-copy">Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter à l’espace équipe.</p>
+          <a className="team-button team-button-dark" href="/equipe">Aller à la connexion</a>
+        </>
+        : recovery.error
+          ? <>
+            <p className="team-form-error" role="alert">{recovery.error}</p>
+            <p className="team-dialog-copy">Le lien ne permet pas de modifier le mot de passe. Demandez un nouveau lien de récupération.</p>
+            <a className="team-button team-button-dark" href="/equipe">Retour à l’équipe</a>
+          </>
+          : <form className="team-form" onSubmit={submit}>
+            <p className="team-dialog-copy">Choisissez un nouveau mot de passe pour votre compte administrateur.</p>
+            <label>Nouveau mot de passe<input autoComplete="new-password" type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            <label>Confirmer le mot de passe<input autoComplete="new-password" type="password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+            {error && <p className="team-form-error" role="alert">{error}</p>}
+            <button className="team-button team-button-dark" type="submit" disabled={busy}><KeyRound size={17} />{busy ? 'Modification…' : 'Enregistrer le nouveau mot de passe'}</button>
+          </form>}
+    </section>
+  </div>
 }
 
 export default function TeamPage() {

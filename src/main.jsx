@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, ArrowUpRight, BrainCircuit, Check, CheckCircle2, ChevronDown, Cloud, Code2, Globe2, Landmark, Menu, Network, PanelsTopLeft, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
-import TeamPage, { TeamAccessLink } from './TeamPage.jsx'
+import TeamPage, { PasswordRecoveryHandler, TeamAccessLink } from './TeamPage.jsx'
 import './styles.css'
 
 const solutions = [
@@ -111,8 +111,8 @@ export default App
 const currentPath = window.location.pathname.replace(/\/+$/, '') || '/'
 createRoot(document.getElementById('root')).render(
   currentPath === '/equipe'
-    ? <TeamPage />
+    ? <><TeamPage /><PasswordRecoveryHandler /></>
     : currentPath === '/a-propos'
-      ? <><AboutPage /><TeamAccessLink /></>
-      : <><App /><TeamAccessLink /></>,
+      ? <><AboutPage /><TeamAccessLink /><PasswordRecoveryHandler /></>
+      : <><App /><TeamAccessLink /><PasswordRecoveryHandler /></>,
 )
