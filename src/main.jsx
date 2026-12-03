@@ -1,9 +1,8 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, BrainCircuit, Check, CheckCircle2, ChevronDown, Cloud, Code2, Globe2, Landmark, Menu, Network, PanelsTopLeft, Users, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BrainCircuit, CheckCircle2, ChevronDown, Cloud, Code2, Globe2, Landmark, Menu, Network, PanelsTopLeft, Users, X } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
 import TeamPage, { PasswordRecoveryHandler, TeamAccessLink } from './TeamPage.jsx'
-import { configured, request } from './supabase.js'
 import { phoneHref, useSiteSettings } from './siteSettings.js'
 import { Counter, SceneBoundary, sceneAllowed, useScrollStep, useSiteMotion } from './motion.jsx'
 import './styles.css'
@@ -118,19 +117,8 @@ const translations = {
     talkLabel: '07 / Parlons-nous',
     project: 'Un projet qui',
     deserve: 'mérite d’avancer ?',
-    contactCopy: 'Présentez-nous votre idée. Nous vous répondrons avec une première piste de réflexion sous 48 heures.',
+    contactCopy: 'Vous avez un projet ? Écrivez-nous ou appelez-nous. Nous serons ravis d’en discuter.',
     commercial: 'Numéro commercial',
-    yourName: 'Votre nom',
-    yourEmail: 'Votre adresse email',
-    yourNeed: 'Votre besoin',
-    namePlaceholder: 'Awa Diop',
-    emailPlaceholder: 'awa@entreprise.com',
-    needPlaceholder: 'Parlez-nous de votre projet...',
-    send: 'Envoyer ma demande',
-    sending: 'Envoi en cours…',
-    thanks: 'Merci pour votre message.',
-    reply: 'Notre équipe revient vers vous très vite.',
-    sendError: 'L’envoi a échoué. Réessayez dans un instant ou écrivez-nous à {email}.',
 
     rights: '© {year} J@mbAR_Xarala · {city}, Sénégal',
     footerTagline: 'Nous codons aujourd’hui|le futur de demain.',
@@ -270,19 +258,8 @@ const translations = {
     talkLabel: '07 / Let’s talk',
     project: 'A project that',
     deserve: 'deserves to move forward?',
-    contactCopy: 'Tell us about your idea. We will reply with an initial point of view within 48 hours.',
+    contactCopy: 'Have a project in mind? Email or call us—we would be happy to discuss it.',
     commercial: 'Commercial line',
-    yourName: 'Your name',
-    yourEmail: 'Your email address',
-    yourNeed: 'Your needs',
-    namePlaceholder: 'Awa Diop',
-    emailPlaceholder: 'awa@company.com',
-    needPlaceholder: 'Tell us about your project...',
-    send: 'Send my request',
-    sending: 'Sending…',
-    thanks: 'Thank you for your message.',
-    reply: 'Our team will get back to you shortly.',
-    sendError: 'Sending failed. Please try again in a moment or email us at {email}.',
 
     rights: '© {year} J@mbAR_Xarala · {city}, Senegal',
     footerTagline: 'Coding today|the future of tomorrow.',
@@ -410,42 +387,6 @@ function spotlight(event) {
   const box = event.currentTarget.getBoundingClientRect()
   event.currentTarget.style.setProperty('--mx', `${event.clientX - box.left}px`)
   event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`)
-}
-
-function ContactForm({ t, language, email }) {
-  const [fields, setFields] = useState({ name: '', email: '', message: '' })
-  const [status, setStatus] = useState('idle')
-
-  const update = (field) => (event) => setFields((current) => ({ ...current, [field]: event.target.value }))
-
-  async function submit(event) {
-    event.preventDefault()
-    setStatus('sending')
-    try {
-      if (!configured) throw new Error('VITE_SUPABASE_URL ou VITE_SUPABASE_ANON_KEY manquant')
-      await request('/rest/v1/contact_requests', {
-        method: 'POST',
-        body: { name: fields.name.trim(), email: fields.email.trim(), message: fields.message.trim(), language },
-        headers: { Prefer: 'return=minimal' },
-      })
-      setStatus('sent')
-    } catch (error) {
-      console.error('Envoi du formulaire de contact impossible :', error)
-      setStatus('error')
-    }
-  }
-
-  return <form className="contact-form" onSubmit={submit}>
-    {status === 'sent'
-      ? <div className="success-state" role="status"><div><Check size={24} /></div><h3>{t.thanks}</h3><p>{t.reply}</p></div>
-      : <>
-        <label>{t.yourName} <input required type="text" name="name" autoComplete="name" maxLength={120} placeholder={t.namePlaceholder} value={fields.name} onChange={update('name')} /></label>
-        <label>{t.yourEmail} <input required type="email" name="email" autoComplete="email" maxLength={254} placeholder={t.emailPlaceholder} value={fields.email} onChange={update('email')} /></label>
-        <label>{t.yourNeed} <textarea required name="message" rows="3" maxLength={4000} placeholder={t.needPlaceholder} value={fields.message} onChange={update('message')} /></label>
-        {status === 'error' && <p className="contact-error" role="alert">{fill(t.sendError, { email })}</p>}
-        <button className="button button-primary" type="submit" disabled={status === 'sending'}>{status === 'sending' ? t.sending : t.send} <ArrowUpRight size={18} /></button>
-      </>}
-  </form>
 }
 
 function App() {
@@ -599,7 +540,6 @@ function App() {
             <p>{t.contactCopy}</p>
             <div className="contact-detail"><a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a><a href={phoneHref(settings.phone)}>{settings.phone} · {t.commercial}</a><span>{settings.address} · {settings.city}</span></div>
           </div>
-          <ContactForm t={t} language={language} email={settings.contact_email} />
         </section>
       </main>
 

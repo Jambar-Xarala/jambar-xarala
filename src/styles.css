@@ -326,6 +326,9 @@
   .settings-form { grid-template-columns: 1fr; }
 }
 
+.professional-site .pro-contact { display: block; }
+.professional-site .contact-intro { max-width: 760px; }
+
 /* Section méthode : pile de plaques 3D */
 .approach-visual .method-scene { inset: -6% -10% -2%; position: absolute; z-index: 1; }
 .approach-visual .method-scene canvas { display: block; }
