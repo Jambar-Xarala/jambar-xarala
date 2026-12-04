@@ -27,16 +27,19 @@ Seuls les comptes ajoutés dans `public.team_admins` peuvent modifier ces conten
 
 ## 2. Créer les administrateurs
 
-1. Dans **Authentication → Users**, créez un compte pour chaque personne autorisée. Utilisez l'invitation par email plutôt que de partager un mot de passe.
-2. Copiez l'UUID de chaque compte dans la liste des utilisateurs.
-3. Dans SQL Editor, ajoutez chaque UUID :
+1. Dans **Authentication → Users → Add user → Send invitation**, saisissez l'email de la personne. Le compte apparaît tout de suite dans la liste, avant même qu'elle ait cliqué.
+2. Copiez l'UUID du compte, puis donnez-lui les droits dans SQL Editor :
 
    ```sql
    insert into public.team_admins (user_id)
    values ('UUID_DU_COMPTE');
    ```
 
-Un compte Supabase ordinaire ne donne aucun droit de modification : il est refusé à la connexion sur `/jx-admin`.
+3. La personne clique sur le lien de l'email : elle arrive sur le site (la Site URL), où un panneau « Bienvenue » lui fait choisir son mot de passe, puis elle se connecte sur `/jx-admin`.
+
+L'invitation passe par l'email de Supabase : configurez d'abord un SMTP (voir la section 5), sans quoi Supabase n'envoie qu'aux membres de votre organisation Supabase. Sans SMTP, créez plutôt le compte avec **Add user → Create new user** (mot de passe et « Auto Confirm User »), et transmettez le mot de passe à la personne, qui le changera depuis `/jx-admin` (bouton « Mot de passe »).
+
+Un compte Supabase ordinaire ne donne aucun droit de modification : il est refusé à la connexion sur `/jx-admin`. Un lien d'invitation expiré se remplace par « Mot de passe oublié ? » sur la page de connexion.
 
 ## 3. Gérer le site depuis `/jx-admin`
 
@@ -52,3 +55,20 @@ La page équipe démarre vide plutôt que d'afficher des noms inventés. N'ajout
 ## 4. Lire les demandes de contact
 
 Les messages du formulaire arrivent dans **Table Editor → contact_requests** (nom, email, message, langue du site, date). Les visiteurs peuvent seulement en envoyer ; la lecture et la suppression sont réservées aux administrateurs. Aucun email n'est envoyé automatiquement : consultez la table régulièrement.
+
+## 5. Emails : SMTP avec Resend
+
+Les emails « Mot de passe oublié » et d'invitation partent de Supabase. Sans SMTP à vous, Supabase n'envoie qu'aux membres de votre organisation Supabase, et en petit nombre.
+
+1. Dans Resend : **Domains → Add Domain** `jambar-xarala.sn` (région eu-west-1), ajoutez les enregistrements DNS proposés dans Cloudflare, puis **Verify**. Créez ensuite une clé **API Keys → Create API Key** avec la permission « Sending access ».
+2. Dans Supabase : **Authentication → Emails → SMTP Settings**, activez le SMTP personnalisé :
+
+   | Champ | Valeur |
+   | --- | --- |
+   | Sender email | `no-reply@jambar-xarala.sn` |
+   | Sender name | `J@mbAR_Xarala` |
+   | Host / Port | `smtp.resend.com` / `465` |
+   | Username | `resend` |
+   | Password | la clé Resend `re_...` |
+
+3. Dans **Authentication → Emails → Templates**, traduisez « Invite user » et « Reset Password » en gardant `{{ .ConfirmationURL }}` dans le lien.

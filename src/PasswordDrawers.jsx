@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { ArrowRight, Check, Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { ArrowRight, Check, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import Drawer, { FormError } from './Drawer.jsx'
 import { request } from './supabase.js'
 
 const MIN_LENGTH = 8
 const strengthLabels = ['Trop court', 'Faible', 'Correct', 'Solide', 'Excellent']
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function passwordStrength(value) {
   if (value.length < MIN_LENGTH) return 0
@@ -13,66 +13,6 @@ function passwordStrength(value) {
   if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1
   if (/\d/.test(value) && /[^A-Za-z0-9]/.test(value)) score += 1
   return score
-}
-
-// Panneau latéral commun : glisse depuis la droite, se ferme avec Échap, le fond ou la croix,
-// garde le focus à l'intérieur et le rend à l'élément d'origine à la fermeture.
-function Drawer({ eyebrow, title, lead, busy, onClose, footer, children }) {
-  const titleId = useId()
-  const panelRef = useRef(null)
-  const closeRef = useRef(onClose)
-  const [leaving, setLeaving] = useState(false)
-  closeRef.current = onClose
-
-  const requestClose = useCallback(() => {
-    if (busy) return
-    setLeaving(true)
-    window.setTimeout(() => closeRef.current(), reduceMotion() ? 0 : 280)
-  }, [busy])
-
-  useEffect(() => {
-    const previous = document.activeElement
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const start = panelRef.current?.querySelector('input:not([hidden])') || panelRef.current?.querySelector('.account-drawer-foot a, .account-drawer-close')
-    start?.focus()
-    return () => {
-      document.body.style.overflow = overflow
-      if (previous instanceof HTMLElement) previous.focus()
-    }
-  }, [])
-
-  useEffect(() => {
-    function onKey(event) {
-      if (event.key === 'Escape') requestClose()
-      if (event.key !== 'Tab' || !panelRef.current) return
-      const focusable = [...panelRef.current.querySelectorAll('a[href], button:not([disabled]), input:not([hidden]):not([disabled])')]
-      if (!focusable.length) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [requestClose])
-
-  return <div className={`account-drawer${leaving ? ' is-leaving' : ''}`}>
-    <div className="account-drawer-backdrop" onMouseDown={requestClose} aria-hidden="true" />
-    <aside ref={panelRef} className="account-drawer-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <header className="account-drawer-head">
-        <div className="account-drawer-top">
-          <span className="account-drawer-icon"><KeyRound size={19} /></span>
-          <button className="account-drawer-close" type="button" onClick={requestClose} disabled={busy} aria-label="Fermer"><X size={19} /></button>
-        </div>
-        <p className="account-drawer-kicker">{eyebrow}</p>
-        <h2 id={titleId}>{title}</h2>
-        {lead && <p className="account-drawer-lead">{lead}</p>}
-      </header>
-      <div className="account-drawer-body">{children}</div>
-      {footer && <footer className="account-drawer-foot">{typeof footer === 'function' ? footer(requestClose) : footer}</footer>}
-    </aside>
-  </div>
 }
 
 function PasswordInput({ visible, onToggle, ...props }) {
@@ -116,16 +56,6 @@ function checkNewPassword(password, confirm, currentPassword) {
   return ''
 }
 
-// Message d'erreur ramené dans la partie visible du panneau dès qu'il apparaît.
-function FormError({ message }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    if (message) ref.current?.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' })
-  }, [message])
-  if (!message) return null
-  return <p ref={ref} className="admin-error" role="alert">{message}</p>
-}
-
 function Success({ title, children }) {
   return <div className="account-drawer-success" role="status">
     <span className="account-drawer-success-icon"><Check size={30} /></span>
@@ -134,7 +64,26 @@ function Success({ title, children }) {
   </div>
 }
 
-// Lien « Mot de passe oublié » : Supabase ramène ici avec #access_token=...&type=recovery.
+// Textes du panneau selon le lien reçu par email.
+const linkCopy = {
+  recovery: {
+    eyebrow: 'Sécurité du compte',
+    title: 'Nouveau mot de passe',
+    lead: 'Choisissez le nouveau mot de passe de votre compte administrateur.',
+    doneTitle: 'Mot de passe enregistré',
+    doneText: 'Par sécurité, toutes les sessions ouvertes sur ce compte ont été fermées. Connectez-vous avec votre nouveau mot de passe.',
+  },
+  invite: {
+    eyebrow: 'Activation du compte',
+    title: 'Bienvenue',
+    lead: 'Vous avez été invité à gérer le site J@mbAR_Xarala. Choisissez le mot de passe de votre compte.',
+    doneTitle: 'Compte activé',
+    doneText: 'Votre mot de passe est enregistré. Connectez-vous pour accéder à l’espace d’administration.',
+  },
+}
+
+// Liens envoyés par Supabase (« Mot de passe oublié » et invitation d'un administrateur) : ils
+// ramènent sur le site avec #access_token=...&type=recovery|invite, sur n'importe quelle page.
 export function PasswordRecoveryHandler() {
   const formId = useId()
   const [recovery, setRecovery] = useState(null)
@@ -151,11 +100,13 @@ export function PasswordRecoveryHandler() {
     const authError = params.get('error_code') === 'otp_expired'
       ? 'Ce lien a expiré ou a déjà été utilisé.'
       : params.get('error_description') || params.get('error')
-    if (type !== 'recovery' && !authError) return
+    const kind = type === 'invite' ? 'invite' : 'recovery'
+    if (type !== 'recovery' && type !== 'invite' && !authError) return
 
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
     setRecovery({
-      accessToken: type === 'recovery' ? accessToken : null,
+      kind,
+      accessToken: type === 'recovery' || type === 'invite' ? accessToken : null,
       error: authError || '',
     })
   }, [])
@@ -164,7 +115,7 @@ export function PasswordRecoveryHandler() {
     event.preventDefault()
     setError('')
     if (!recovery?.accessToken) {
-      setError('Le lien de récupération est invalide ou a expiré. Demandez un nouveau lien.')
+      setError('Ce lien est invalide ou a expiré. Demandez un nouveau lien.')
       return
     }
     const invalid = checkNewPassword(password, confirm)
@@ -176,7 +127,7 @@ export function PasswordRecoveryHandler() {
     setBusy(true)
     try {
       await request('/auth/v1/user', { token: recovery.accessToken, method: 'PUT', body: { password } })
-      // Ferme toutes les sessions du compte, y compris celle ouverte par le lien : on se reconnecte proprement.
+      // Ferme toutes les sessions du compte, y compris celle ouverte par le lien : on se connecte ensuite proprement.
       await request('/auth/v1/logout?scope=global', { token: recovery.accessToken, method: 'POST' }).catch(() => {})
       setComplete(true)
       setPassword('')
@@ -191,25 +142,34 @@ export function PasswordRecoveryHandler() {
   if (!recovery) return null
 
   const linkFailed = Boolean(recovery.error)
+  const copy = linkCopy[recovery.kind]
   return <Drawer
-    eyebrow="Sécurité du compte"
-    title={complete ? 'C’est fait.' : linkFailed ? 'Lien expiré' : 'Nouveau mot de passe'}
-    lead={complete || linkFailed ? '' : 'Choisissez le nouveau mot de passe de votre compte administrateur.'}
+    eyebrow={copy.eyebrow}
+    title={complete ? 'C’est fait.' : linkFailed ? 'Lien expiré' : copy.title}
+    lead={complete || linkFailed ? '' : copy.lead}
     busy={busy}
     onClose={() => setRecovery(null)}
     footer={complete || linkFailed
-      ? <a className="admin-submit account-drawer-submit" href="/jx-admin">{complete ? 'Aller à la connexion' : 'Demander un nouveau lien'} <ArrowRight size={17} /></a>
+      ? (close) => <>
+        {/* Déjà sur l'accueil : on ferme simplement le panneau. */}
+        <a className="admin-link account-drawer-cancel" href="/" onClick={(event) => {
+          if (window.location.pathname !== '/') return
+          event.preventDefault()
+          close()
+        }}>Retour à l’accueil</a>
+        <a className="admin-submit account-drawer-submit" href="/jx-admin">{complete ? 'Aller à la connexion' : 'Demander un nouveau lien'} <ArrowRight size={17} /></a>
+      </>
       : (close) => <>
         <button className="admin-link account-drawer-cancel" type="button" onClick={close} disabled={busy}>Annuler</button>
         <button className="admin-submit account-drawer-submit" type="submit" form={formId} disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'} <ArrowRight size={17} /></button>
       </>}
   >
     {complete
-      ? <Success title="Mot de passe enregistré">Par sécurité, toutes les sessions ouvertes sur ce compte ont été fermées. Connectez-vous avec votre nouveau mot de passe.</Success>
+      ? <Success title={copy.doneTitle}>{copy.doneText}</Success>
       : linkFailed
         ? <div className="account-drawer-stack">
           <p className="admin-error" role="alert">{recovery.error}</p>
-          <p className="account-drawer-text">Ce lien ne permet plus de modifier le mot de passe. Il n’est valable qu’une fois et pendant une durée limitée : demandez-en un nouveau depuis la page de connexion, avec « Mot de passe oublié ? ».</p>
+          <p className="account-drawer-text">Ce lien n’est valable qu’une fois et pendant une durée limitée. Demandez-en un nouveau depuis la page de connexion, avec « Mot de passe oublié ? » : cela fonctionne aussi pour une invitation expirée.</p>
         </div>
         : <form id={formId} className="admin-form account-drawer-form" onSubmit={submit} noValidate>
           <NewPasswordFields password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />

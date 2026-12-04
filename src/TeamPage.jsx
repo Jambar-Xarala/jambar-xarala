@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Camera, Globe2, KeyRound, Link2, LogOut, Pencil, Plus, Save, Trash2, Upload, Users, X } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Camera, Globe2, KeyRound, Link2, LogOut, Pencil, Plus, Trash2, Upload, UserPen, UserPlus, Users } from 'lucide-react'
 import { configured, request, supabaseUrl } from './supabase.js'
 import AdminLogin from './AdminLogin.jsx'
 import SiteSettingsEditor from './SiteSettingsEditor.jsx'
 import TeamCarousel from './TeamCarousel.jsx'
+import Drawer, { FormError } from './Drawer.jsx'
 import { PasswordChangeDrawer } from './PasswordDrawers.jsx'
 
 const mediaBucket = 'team-media'
@@ -59,12 +60,21 @@ function safeUrl(value) {
   }
 }
 
+const initials = (profile) => `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase()
+
+// Ajout et modification d'un membre, dans le même panneau latéral que le mot de passe.
 function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
+  const formId = useId()
   const [draft, setDraft] = useState(profile)
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(profile.avatar_path ? publicImage(profile.avatar_path) : '')
   const [validationError, setValidationError] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const deleteButtonRef = useRef(null)
+  const keepButtonRef = useRef(null)
+  const askedDelete = useRef(false)
   const isNew = !profile.id
+  const fullName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim()
 
   useEffect(() => {
     if (!photo) return undefined
@@ -73,12 +83,23 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
     return () => URL.revokeObjectURL(objectUrl)
   }, [photo])
 
+  // Au clavier, le focus suit la confirmation de suppression puis revient sur « Supprimer ».
+  useEffect(() => {
+    if (confirmDelete) keepButtonRef.current?.focus()
+    else if (askedDelete.current) deleteButtonRef.current?.focus()
+    askedDelete.current = confirmDelete
+  }, [confirmDelete])
+
   function update(field, value) {
     setDraft((current) => ({ ...current, [field]: value }))
   }
 
-  async function submit(event) {
+  async function submit(event, close) {
     event.preventDefault()
+    if (!draft.first_name.trim() || !draft.last_name.trim() || !draft.position.trim()) {
+      setValidationError('Renseignez le prénom, le nom et le poste.')
+      return
+    }
     const links = [draft.linkedin_url, draft.portfolio_url]
     if (links.some((link) => !safeUrl(link))) {
       setValidationError('Chaque lien doit commencer par https:// ou http://.')
@@ -89,44 +110,59 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
       return
     }
     setValidationError('')
-    await onSave(draft, photo)
+    if (await onSave(draft, photo)) close(true)
   }
 
-  return <div className="team-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <section className="team-dialog team-editor" role="dialog" aria-modal="true" aria-labelledby="team-editor-title">
-      <header className="team-editor-header">
-        <div><p className="team-eyebrow">GESTION DE L’ÉQUIPE</p><h2 id="team-editor-title">{isNew ? 'Ajouter un membre' : 'Modifier le profil'}</h2></div>
-        <button className="team-icon-button" type="button" onClick={onClose} aria-label="Fermer"><X size={20} /></button>
-      </header>
-      <form className="team-form" onSubmit={submit}>
-        <label className="team-photo-picker">
-          <span className="team-photo-preview">{photoPreview ? <img src={photoPreview} alt="" /> : <Camera size={24} />}</span>
-          <span><strong>Photo de profil</strong><small>JPG, PNG ou WebP · 5 Mo maximum</small></span>
-          <span className="team-upload-label"><Upload size={15} />Choisir</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setPhoto(event.target.files?.[0] || null)} />
-        </label>
-        <div className="team-field-grid">
-          <label>Prénom<input required maxLength={80} value={draft.first_name} onChange={(event) => update('first_name', event.target.value)} /></label>
-          <label>Nom<input required maxLength={80} value={draft.last_name} onChange={(event) => update('last_name', event.target.value)} /></label>
-        </div>
-        <label>Poste au sein de l’entreprise<input required maxLength={140} placeholder="Ex. Directrice artistique" value={draft.position} onChange={(event) => update('position', event.target.value)} /></label>
-        <label>À propos<textarea rows="6" maxLength={bioMaxLength} placeholder="Quelques mots sur son parcours et son expertise…" value={draft.bio || ''} onChange={(event) => update('bio', event.target.value)} /><small className="team-field-count">{(draft.bio || '').length} / {bioMaxLength} caractères</small></label>
-        <div className="team-field-grid">
-          <label>LinkedIn<input type="url" inputMode="url" placeholder="https://linkedin.com/in/…" value={draft.linkedin_url || ''} onChange={(event) => update('linkedin_url', event.target.value)} /></label>
-          <label>Portfolio ou site<input type="url" inputMode="url" placeholder="https://" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} /></label>
-        </div>
-        {(validationError || error) && <p className="team-form-error" role="alert">{validationError || error}</p>}
-        <footer className="team-editor-actions">
-          {!isNew && <button className="team-button team-button-danger" type="button" disabled={busy} onClick={() => onDelete(profile)}><Trash2 size={16} />Supprimer</button>}
-          <button className="team-button team-button-quiet" type="button" onClick={onClose}>Annuler</button>
-          <button className="team-button team-button-dark" type="submit" disabled={busy}><Save size={16} />{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
-        </footer>
-      </form>
-    </section>
-  </div>
-}
+  async function remove(close) {
+    if (await onDelete(profile)) close(true)
+  }
 
-const initials = (profile) => `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase()
+  return <Drawer
+    wide
+    icon={isNew ? UserPlus : UserPen}
+    eyebrow="Gestion de l’équipe"
+    title={isNew ? 'Ajouter un membre' : 'Modifier le profil'}
+    lead={isNew ? 'Sa fiche apparaîtra sur la page Équipe dès l’enregistrement.' : fullName}
+    busy={busy}
+    onClose={onClose}
+    footer={(close) => confirmDelete
+      ? <>
+        <p className="member-delete-question">Supprimer définitivement le profil de {fullName} ?</p>
+        <button ref={keepButtonRef} className="admin-link account-drawer-cancel" type="button" onClick={() => setConfirmDelete(false)} disabled={busy}>Non, garder</button>
+        <button className="admin-submit account-drawer-submit is-danger" type="button" onClick={() => remove(close)} disabled={busy}>{busy ? 'Suppression…' : 'Oui, supprimer'} <Trash2 size={16} /></button>
+      </>
+      : <>
+        {!isNew && <button ref={deleteButtonRef} className="member-delete" type="button" onClick={() => setConfirmDelete(true)} disabled={busy}><Trash2 size={15} />Supprimer</button>}
+        <button className="admin-link account-drawer-cancel" type="button" onClick={close} disabled={busy}>Annuler</button>
+        <button className="admin-submit account-drawer-submit" type="submit" form={formId} disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'} <ArrowRight size={17} /></button>
+      </>}
+  >
+    {(close) => <form id={formId} className="admin-form account-drawer-form member-form" onSubmit={(event) => submit(event, close)}>
+      <label className="member-photo">
+        <span className="member-photo-preview">{photoPreview ? <img src={photoPreview} alt="" /> : initials(draft) || <Camera size={24} />}</span>
+        <span className="member-photo-text"><strong>Photo de profil</strong><small>JPG, PNG ou WebP · 5 Mo maximum</small></span>
+        <span className="member-photo-button"><Upload size={15} />{photoPreview ? 'Changer' : 'Choisir'}</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setPhoto(event.target.files?.[0] || null)} />
+      </label>
+
+      <p className="member-section">Identité</p>
+      <div className="team-field-grid">
+        <label>Prénom<input required maxLength={80} autoComplete="off" value={draft.first_name} onChange={(event) => update('first_name', event.target.value)} /></label>
+        <label>Nom<input required maxLength={80} autoComplete="off" value={draft.last_name} onChange={(event) => update('last_name', event.target.value)} /></label>
+      </div>
+      <label>Poste au sein de l’entreprise<input required maxLength={140} placeholder="Ex. Directrice artistique" value={draft.position} onChange={(event) => update('position', event.target.value)} /></label>
+
+      <p className="member-section">Présentation</p>
+      <label>À propos<textarea rows="7" maxLength={bioMaxLength} placeholder="Quelques mots sur son parcours et son expertise…" value={draft.bio || ''} onChange={(event) => update('bio', event.target.value)} /><small className="team-field-count">{(draft.bio || '').length} / {bioMaxLength} caractères</small></label>
+
+      <p className="member-section">Liens</p>
+      <label>LinkedIn<input type="url" inputMode="url" placeholder="https://linkedin.com/in/…" value={draft.linkedin_url || ''} onChange={(event) => update('linkedin_url', event.target.value)} /></label>
+      <label>Portfolio ou site<input type="url" inputMode="url" placeholder="https://" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} /></label>
+
+      <FormError message={validationError || error} />
+    </form>}
+  </Drawer>
+}
 
 // La fiche s'incline vers le pointeur ; au doigt, c'est l'oscillation CSS qui montre le relief.
 function tiltCard(event) {
@@ -385,17 +421,18 @@ export default function TeamPage({ mode = 'public' }) {
         body: payload,
         headers: { Prefer: 'return=representation' },
       })
-      setEditorProfile(null)
       await loadContent()
+      return true
     } catch (error) {
       setEditorError(`Enregistrement impossible : ${error.message}`)
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  // La confirmation est demandée dans le panneau, avant cet appel.
   async function deleteProfile(profile) {
-    if (!window.confirm(`Supprimer le profil de ${profile.first_name} ${profile.last_name} ?`)) return
     setBusy(true)
     setEditorError('')
     try {
@@ -404,10 +441,11 @@ export default function TeamPage({ mode = 'public' }) {
         token: current.access_token,
         method: 'DELETE',
       })
-      setEditorProfile(null)
       await loadContent()
+      return true
     } catch (error) {
       setEditorError(`Suppression impossible : ${error.message}`)
+      return false
     } finally {
       setBusy(false)
     }
