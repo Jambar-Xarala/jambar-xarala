@@ -200,35 +200,46 @@ function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMo
       if (!entry.isIntersecting) return
       setVisible(true)
       observer.disconnect()
-    }, { threshold: 0.15 })
+    }, { threshold: 0.3 })
     observer.observe(el)
     return () => observer.disconnect()
   }, [visible])
 
-  return <article ref={card} className={visible ? 'team-card is-visible' : 'team-card'} style={{ '--card-delay': `${(index % 4) * 90}ms` }}>
-    <div className="team-card-photo">
-      {profile.avatar_path
-        ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
-        : <div className="team-avatar-placeholder" aria-hidden="true"><span>{initials(profile)}</span></div>}
-      <span className="team-card-index" aria-hidden="true">JX / {String(index + 1).padStart(2, '0')}</span>
-      <span className="team-card-stripe" aria-hidden="true" />
-      {isAdmin && <div className="team-card-admin">
-        <button className="team-icon-button" type="button" onClick={() => onMove(profile, -1)} disabled={!canMoveUp} aria-label={`Monter ${fullName}`}><ArrowUp size={16} /></button>
-        <button className="team-icon-button" type="button" onClick={() => onMove(profile, 1)} disabled={!canMoveDown} aria-label={`Descendre ${fullName}`}><ArrowDown size={16} /></button>
-        <button className="team-icon-button" type="button" onClick={() => onEdit(profile)} aria-label={`Modifier ${fullName}`}><Pencil size={15} /></button>
-      </div>}
-    </div>
-    <div className="team-card-copy">
-      <div className="team-card-text">
-        <h2>{fullName}</h2>
-        <p className="team-card-position">{profile.position}</p>
-        {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'}>{profile.bio}</p>}
-        {(clamped || open) && <button className="team-card-more" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Réduire' : 'Lire la suite'}</button>}
+  const number = String(index + 1).padStart(2, '0')
+
+  // La carte arrive de dos (logo J@mbAR_Xarala) et fait un tour pour montrer le membre.
+  return <article ref={card} className={visible ? 'team-card is-visible' : 'team-card'} style={{ '--card-delay': `${(index % 4) * 120}ms` }}>
+    <div className="team-card-inner">
+      <div className="team-card-front">
+        <div className="team-card-photo">
+          {profile.avatar_path
+            ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
+            : <div className="team-avatar-placeholder" aria-hidden="true"><span>{initials(profile)}</span></div>}
+          <span className="team-card-index" aria-hidden="true">JX / {number}</span>
+          <span className="team-card-stripe" aria-hidden="true" />
+          {isAdmin && <div className="team-card-admin">
+            <button className="team-icon-button" type="button" onClick={() => onMove(profile, -1)} disabled={!canMoveUp} aria-label={`Monter ${fullName}`}><ArrowUp size={16} /></button>
+            <button className="team-icon-button" type="button" onClick={() => onMove(profile, 1)} disabled={!canMoveDown} aria-label={`Descendre ${fullName}`}><ArrowDown size={16} /></button>
+            <button className="team-icon-button" type="button" onClick={() => onEdit(profile)} aria-label={`Modifier ${fullName}`}><Pencil size={15} /></button>
+          </div>}
+        </div>
+        <div className="team-card-copy">
+          <div className="team-card-text">
+            <h2>{fullName}</h2>
+            <p className="team-card-position">{profile.position}</p>
+            {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'}>{profile.bio}</p>}
+            {(clamped || open) && <button className="team-card-more" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Réduire' : 'Lire la suite'}</button>}
+          </div>
+          {(profile.linkedin_url || profile.portfolio_url) && <div className="team-profile-links">
+            {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer" aria-label={`LinkedIn de ${fullName}`}><Link2 size={14} /> LinkedIn</a>}
+            {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer" aria-label={`Portfolio de ${fullName}`}><Globe2 size={14} /> Portfolio</a>}
+          </div>}
+        </div>
       </div>
-      {(profile.linkedin_url || profile.portfolio_url) && <div className="team-profile-links">
-        {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer" aria-label={`LinkedIn de ${fullName}`}><Link2 size={14} /> LinkedIn</a>}
-        {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer" aria-label={`Portfolio de ${fullName}`}><Globe2 size={14} /> Portfolio</a>}
-      </div>}
+      <div className="team-card-back" aria-hidden="true">
+        <span className="team-card-back-mark">J@mbAR<em>_Xarala</em></span>
+        <span className="team-card-back-index">JX / {number}</span>
+      </div>
     </div>
   </article>
 }

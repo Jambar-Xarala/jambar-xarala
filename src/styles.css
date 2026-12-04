@@ -250,11 +250,26 @@
   .admin-form-wrap { margin: 36px 0 40px; max-width: none; }
 }
 
-/* Fiches de l'équipe : photo carrée, carte blanche, apparition au défilement et léger soulèvement au survol */
-@keyframes team-card-in { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-.team-card { background: #fff; border: 1px solid #e3e8e2; display: flex; flex-direction: column; height: 100%; min-width: 0; opacity: 0; transition: translate .45s cubic-bezier(.2, .7, .2, 1), box-shadow .45s ease, border-color .3s ease; }
-.team-card.is-visible { animation: team-card-in .75s cubic-bezier(.2, .7, .2, 1) var(--card-delay, 0ms) both; }
-.team-card:hover { border-color: #d2dcd2; box-shadow: 0 28px 56px -32px rgba(17, 26, 22, .45); translate: 0 -6px; }
+/* Fiches de l'équipe : photo carrée, carte blanche. À l'arrivée à l'écran, la carte se présente de dos
+   (logo J@mbAR_Xarala) et fait un tour en 3D pour montrer le membre ; au survol, elle se soulève. */
+@keyframes team-card-turn {
+  0% { transform: perspective(1300px) rotateY(180deg) scale(.9); }
+  65% { transform: perspective(1300px) rotateY(-9deg) scale(1.01); }
+  100% { transform: none; }
+}
+.team-card { height: 100%; min-width: 0; transition: translate .45s cubic-bezier(.2, .7, .2, 1); }
+.team-card:hover { translate: 0 -6px; }
+.team-card-inner { height: 100%; position: relative; transform: perspective(1300px) rotateY(180deg) scale(.9); transform-style: preserve-3d; }
+.team-card.is-visible .team-card-inner { animation: team-card-turn 1.25s cubic-bezier(.45, .05, .2, 1) var(--card-delay, 0ms) both; }
+.team-card-front, .team-card-back { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.team-card-front { background: #fff; border: 1px solid #e3e8e2; display: flex; flex-direction: column; height: 100%; transition: box-shadow .45s ease, border-color .3s ease; }
+.team-card:hover .team-card-front { border-color: #d2dcd2; box-shadow: 0 28px 56px -32px rgba(17, 26, 22, .45); }
+.team-card-back { align-items: center; background: radial-gradient(circle at 30% 20%, #2b4637, #111a16 72%); border: 1px solid #1d2b24; display: flex; flex-direction: column; inset: 0; justify-content: center; overflow: hidden; position: absolute; transform: rotateY(180deg); }
+.team-card-back:before { aspect-ratio: 1; border: 1px solid rgba(225, 185, 31, .35); border-radius: 50%; content: ''; position: absolute; width: 72%; }
+.team-card-back:after { background: linear-gradient(90deg, #197a45 0 33.33%, #e1b91f 33.33% 66.66%, #c9363c 66.66%); bottom: 0; content: ''; height: 4px; left: 0; position: absolute; right: 0; }
+.team-card-back-mark { color: #f6f7f2; font: 600 clamp(18px, 1.7vw, 24px)/1 'Space Grotesk'; letter-spacing: -.04em; position: relative; }
+.team-card-back-mark em { color: #e1b91f; font-style: normal; }
+.team-card-back-index { bottom: 22px; color: rgba(246, 247, 242, .55); font: 10px 'DM Mono'; letter-spacing: .16em; position: absolute; }
 .team-card-photo { aspect-ratio: 1; background: #111a16; overflow: hidden; position: relative; }
 .team-card-photo > img { display: block; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2, .7, .2, 1); width: 100%; }
 .team-card:hover .team-card-photo > img { transform: scale(1.05); }
@@ -285,8 +300,9 @@
   .team-card-index { left: 8px; top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .team-card, .team-card.is-visible { animation: none; opacity: 1; }
-  .team-card, .team-card-photo > img, .team-avatar-placeholder span, .team-card-stripe { transition: none; }
+  .team-card-inner, .team-card.is-visible .team-card-inner { animation: none; transform: none; }
+  .team-card-back { display: none; }
+  .team-card, .team-card-front, .team-card-photo > img, .team-avatar-placeholder span, .team-card-stripe { transition: none; }
 }
 
 /* Panneau coordonnées (/jx-admin) */
