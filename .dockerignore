@@ -9,6 +9,8 @@ dist
 .env.*
 Dockerfile
 docker-compose.yml
+docker-compose.prod.yml
+.github
 .dockerignore
 supabase
 images

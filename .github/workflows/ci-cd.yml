@@ -1,0 +1,172 @@
+# CI/CD du site : tests → image Docker publiée sur ghcr.io → déploiement sur le serveur
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_DIR: /opt/jambar-xarala
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Droits Supabase (setup.sql sur un Postgres en mémoire)
+        run: npm test
+      - name: Build Vite
+        run: npm run build
+
+  image:
+    name: Build et push ghcr.io
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # ghcr.io n'accepte que des minuscules, le dépôt s'appelle Jambar-Xarala/jambar-xarala.
+      - name: Nom de l'image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Variables Supabase
+        if: github.ref == 'refs/heads/main'
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::Créez les variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY (Settings > Secrets and variables > Actions > Variables)."
+            exit 1
+          fi
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build multi-stage
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: |
+            VITE_SUPABASE_URL=${{ vars.VITE_SUPABASE_URL }}
+            VITE_SUPABASE_ANON_KEY=${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Rattache le package ghcr.io au dépôt (sinon le pull du serveur peut répondre 403).
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # L'image est lancée avec le compose du serveur avant d'être publiée.
+      - name: Test du conteneur
+        env:
+          TAG: ${{ github.sha }}
+        run: |
+          docker compose -f docker-compose.prod.yml up -d --pull never
+          for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8091/healthz && break; sleep 1; done
+          curl -fsS -o /dev/null http://127.0.0.1:8091/healthz
+          for page in / /a-propos /equipe /jx-admin; do
+            curl -fsS "http://127.0.0.1:8091$page" | grep -q '<div id="root">' \
+              || { echo "::error::$page ne renvoie pas le site"; exit 1; }
+          done
+          curl -fsSI http://127.0.0.1:8091/ | grep -qi '^x-content-type-options: nosniff' \
+            || { echo "::error::en-têtes de sécurité absents"; exit 1; }
+          curl -fsSI http://127.0.0.1:8091/jx-admin | grep -qi '^x-robots-tag: noindex' \
+            || { echo "::error::/jx-admin n'a pas X-Robots-Tag: noindex"; exit 1; }
+          docker compose -f docker-compose.prod.yml ps
+
+      - name: Journaux du conteneur
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs
+
+      - name: Connexion à ghcr.io
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Publie exactement l'image testée ci-dessus (latest et le sha du commit).
+      - name: Push sur ghcr.io
+        if: github.ref == 'refs/heads/main'
+        run: docker push --all-tags "$IMAGE"
+
+      # Quota ghcr.io limité (plan Free) : seules les 3 dernières images sont gardées.
+      - name: Nettoyage des anciennes images
+        if: github.ref == 'refs/heads/main'
+        uses: actions/delete-package-versions@v5
+        continue-on-error: true
+        with:
+          package-name: jambar-xarala
+          package-type: container
+          min-versions-to-keep: 3
+
+  deploy:
+    name: Déploiement serveur
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-production-jambar-xarala
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Copie du compose
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: docker-compose.prod.yml
+          target: ${{ env.DEPLOY_DIR }}
+
+      - name: Pull et redémarrage du conteneur
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          DEPLOY_DIR: ${{ env.DEPLOY_DIR }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          envs: GHCR_TOKEN,GHCR_USER,DEPLOY_DIR
+          script: |
+            set -e
+            cd "$DEPLOY_DIR"
+            dc() { docker compose -f docker-compose.prod.yml "$@"; }
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            trap 'docker logout ghcr.io >/dev/null' EXIT
+            dc pull web
+            # Recrée le conteneur sur la nouvelle image (quelques secondes d'interruption)
+            dc up -d --remove-orphans web
+            ok=
+            for i in $(seq 1 20); do
+              if dc exec -T web wget -q -O /dev/null http://127.0.0.1:8080/healthz; then ok=1; break; fi
+              sleep 2
+            done
+            [ -n "$ok" ] || { dc logs --tail 50 web; exit 1; }
+            docker image prune -f
+            dc ps

@@ -1,0 +1,33 @@
+# Serveur de production : seul ce fichier est nécessaire. L'image est construite et publiée
+# sur ghcr.io par GitHub Actions (.github/workflows/ci-cd.yml), le serveur ne fait que la tirer.
+#
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# PORT facultatif dans un fichier .env à côté de celui-ci (8091 par défaut) : c'est le port
+# du proxy_pass du Nginx de l'hôte.
+#
+# Revenir à une version précise (sha d'un des 3 derniers commits publiés) :
+#   TAG=<sha> docker compose -f docker-compose.prod.yml up -d
+
+name: jambar-xarala
+
+services:
+  web:
+    image: ghcr.io/jambar-xarala/jambar-xarala:${TAG:-latest}
+    ports:
+      # Publié seulement en local : le Nginx du serveur reçoit le trafic public et le transmet ici.
+      - "127.0.0.1:${PORT:-8091}:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
