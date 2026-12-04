@@ -44,6 +44,7 @@ Cette page n'est liée nulle part sur le site public et n'est pas indexée par l
 
 - **Ajouter un membre** publie une fiche (photo, poste, bio, liens LinkedIn et portfolio). Les fiches se réordonnent, se modifient et se suppriment depuis la même page. Sur `/equipe`, le public les voit dans un carrousel.
 - **Ajouter une photo d'équipe** change l'image de couverture.
+- **Mot de passe** (en haut à droite) change le mot de passe du compte connecté : le mot de passe actuel est redemandé, et les sessions ouvertes sur d'autres appareils sont fermées.
 - **Coordonnées & mentions légales** modifie l'email, le numéro commercial, l'adresse, la ville, le NINEA et le RCCM affichés sur toutes les pages.
 
 La page équipe démarre vide plutôt que d'afficher des noms inventés. N'ajoutez une fiche et une photo qu'avec l'accord de la personne : tout ce qui est publié est public.

@@ -4,9 +4,11 @@ import { configured, request, supabaseUrl } from './supabase.js'
 import AdminLogin from './AdminLogin.jsx'
 import SiteSettingsEditor from './SiteSettingsEditor.jsx'
 import TeamCarousel from './TeamCarousel.jsx'
+import { PasswordChangeDrawer } from './PasswordDrawers.jsx'
 
 const mediaBucket = 'team-media'
 const sessionStorageKey = 'jambar-team-session'
+const bioMaxLength = 1500
 
 const emptyProfile = () => ({
   first_name: '',
@@ -26,20 +28,25 @@ function publicImage(path) {
   return `${supabaseUrl}/storage/v1/object/public/${mediaBucket}/${encodedPath}`
 }
 
+// Garde dans l'onglet la session renvoyée par Supabase (connexion, rafraîchissement, nouveau mot de passe).
+function storeSession(result) {
+  const next = {
+    access_token: result.access_token,
+    refresh_token: result.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + result.expires_in,
+    user: result.user,
+  }
+  sessionStorage.setItem(sessionStorageKey, JSON.stringify(next))
+  return next
+}
+
 async function refreshSession(session) {
   if (!configured || !session?.refresh_token) return null
   const refreshed = await request('/auth/v1/token?grant_type=refresh_token', {
     method: 'POST',
     body: { refresh_token: session.refresh_token },
   })
-  const next = {
-    access_token: refreshed.access_token,
-    refresh_token: refreshed.refresh_token,
-    expires_at: Math.floor(Date.now() / 1000) + refreshed.expires_in,
-    user: refreshed.user,
-  }
-  sessionStorage.setItem(sessionStorageKey, JSON.stringify(next))
-  return next
+  return storeSession(refreshed)
 }
 
 function safeUrl(value) {
@@ -103,7 +110,7 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
           <label>Nom<input required maxLength={80} value={draft.last_name} onChange={(event) => update('last_name', event.target.value)} /></label>
         </div>
         <label>Poste au sein de l’entreprise<input required maxLength={140} placeholder="Ex. Directrice artistique" value={draft.position} onChange={(event) => update('position', event.target.value)} /></label>
-        <label>À propos<textarea rows="3" maxLength={600} placeholder="Quelques mots sur son parcours et son expertise…" value={draft.bio || ''} onChange={(event) => update('bio', event.target.value)} /></label>
+        <label>À propos<textarea rows="6" maxLength={bioMaxLength} placeholder="Quelques mots sur son parcours et son expertise…" value={draft.bio || ''} onChange={(event) => update('bio', event.target.value)} /><small className="team-field-count">{(draft.bio || '').length} / {bioMaxLength} caractères</small></label>
         <div className="team-field-grid">
           <label>LinkedIn<input type="url" inputMode="url" placeholder="https://linkedin.com/in/…" value={draft.linkedin_url || ''} onChange={(event) => update('linkedin_url', event.target.value)} /></label>
           <label>Portfolio ou site<input type="url" inputMode="url" placeholder="https://" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} /></label>
@@ -213,90 +220,6 @@ export function TeamAccessLink({ label = 'L’équipe' }) {
   </a>
 }
 
-export function PasswordRecoveryHandler() {
-  const [recovery, setRecovery] = useState(null)
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [complete, setComplete] = useState(false)
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1))
-    const type = params.get('type')
-    const accessToken = params.get('access_token')
-    const authError = params.get('error_description') || params.get('error')
-    if (type !== 'recovery' && !authError) return
-
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
-    setRecovery({
-      accessToken: type === 'recovery' ? accessToken : null,
-      error: authError || '',
-    })
-  }, [])
-
-  async function submit(event) {
-    event.preventDefault()
-    setError('')
-    if (!recovery?.accessToken) {
-      setError('Le lien de récupération est invalide ou a expiré. Demandez un nouveau lien.')
-      return
-    }
-    if (password.length < 8) {
-      setError('Choisissez un mot de passe de 8 caractères minimum.')
-      return
-    }
-    if (password !== confirmPassword) {
-      setError('Les deux mots de passe ne correspondent pas.')
-      return
-    }
-
-    setBusy(true)
-    try {
-      await request('/auth/v1/user', {
-        token: recovery.accessToken,
-        method: 'PUT',
-        body: { password },
-      })
-      setComplete(true)
-      setPassword('')
-      setConfirmPassword('')
-    } catch (requestError) {
-      setError(`Modification impossible : ${requestError.message}`)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (!recovery) return null
-
-  return <div className="team-dialog-backdrop">
-    <section className="team-dialog team-login" role="dialog" aria-modal="true" aria-labelledby="team-recovery-title">
-      <span className="team-dialog-icon"><KeyRound size={23} /></span>
-      <p className="team-eyebrow">SÉCURITÉ DU COMPTE</p>
-      <h2 id="team-recovery-title">Nouveau mot de passe</h2>
-      {complete
-        ? <>
-          <p className="team-dialog-copy">Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter à l’espace équipe.</p>
-          <a className="team-button team-button-dark" href="/jx-admin">Aller à la connexion</a>
-        </>
-        : recovery.error
-          ? <>
-            <p className="team-form-error" role="alert">{recovery.error}</p>
-            <p className="team-dialog-copy">Le lien ne permet pas de modifier le mot de passe. Demandez un nouveau lien de récupération.</p>
-            <a className="team-button team-button-dark" href="/jx-admin">Retour à la connexion</a>
-          </>
-          : <form className="team-form" onSubmit={submit}>
-            <p className="team-dialog-copy">Choisissez un nouveau mot de passe pour votre compte administrateur.</p>
-            <label>Nouveau mot de passe<input autoComplete="new-password" type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-            <label>Confirmer le mot de passe<input autoComplete="new-password" type="password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
-            {error && <p className="team-form-error" role="alert">{error}</p>}
-            <button className="team-button team-button-dark" type="submit" disabled={busy}><KeyRound size={17} />{busy ? 'Modification…' : 'Enregistrer le nouveau mot de passe'}</button>
-          </form>}
-    </section>
-  </div>
-}
-
 export default function TeamPage({ mode = 'public' }) {
   const adminMode = mode === 'admin'
   const [profiles, setProfiles] = useState([])
@@ -309,6 +232,7 @@ export default function TeamPage({ mode = 'public' }) {
   const [loginError, setLoginError] = useState('')
   const [editorError, setEditorError] = useState('')
   const [uploadingCover, setUploadingCover] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
 
   const isAdmin = Boolean(session?.access_token)
   const coverImage = useMemo(() => publicImage(coverPath), [coverPath])
@@ -397,14 +321,7 @@ export default function TeamPage({ mode = 'public' }) {
         await request('/auth/v1/logout', { token: result.access_token, method: 'POST' }).catch(() => {})
         throw new Error('not-admin')
       }
-      const next = {
-        access_token: result.access_token,
-        refresh_token: result.refresh_token,
-        expires_at: Math.floor(Date.now() / 1000) + result.expires_in,
-        user: result.user,
-      }
-      sessionStorage.setItem(sessionStorageKey, JSON.stringify(next))
-      setSession(next)
+      setSession(storeSession(result))
     } catch (error) {
       console.error('Connexion admin refusée :', error)
       const refused = error.message === 'not-admin' || /invalid login credentials|email not confirmed/i.test(error.message)
@@ -551,7 +468,7 @@ export default function TeamPage({ mode = 'public' }) {
   return <main className="team-page professional-site">
     <div className="team-topline"><a href="/" className="team-back-link"><ArrowLeft size={15} /> Retour au site</a><a href="/" className="team-wordmark">J@mbAR<span>_Xarala</span></a><div className="team-account">
       {isAdmin
-        ? <><span className="team-admin-badge">Mode édition</span><button className="team-account-button" type="button" onClick={logout}><LogOut size={15} /> Déconnexion</button></>
+        ? <><span className="team-admin-badge">Mode édition</span><button className="team-account-button" type="button" onClick={() => setPasswordOpen(true)} aria-label="Changer le mot de passe" title="Changer le mot de passe"><KeyRound size={15} /> Mot de passe</button><button className="team-account-button" type="button" onClick={logout} title="Déconnexion"><LogOut size={15} /> Déconnexion</button></>
         : <a className="team-account-button" href="/#contact">Nous contacter <ArrowUpRight size={14} /></a>}
     </div></div>
 
@@ -606,5 +523,6 @@ export default function TeamPage({ mode = 'public' }) {
     <footer className="team-footer"><a href="/" className="team-wordmark">J@mbAR<span>_Xarala</span></a><p>Le numérique qui fait avancer.</p><a href="/#contact">Parlons de vos projets <ArrowUpRight size={15} /></a></footer>
 
     {editorProfile && <ProfileEditor profile={editorProfile} onSave={saveProfile} onDelete={deleteProfile} onClose={() => setEditorProfile(null)} busy={busy} error={editorError} />}
+    {passwordOpen && isAdmin && <PasswordChangeDrawer email={session.user?.email || ''} onChanged={(result) => setSession(storeSession(result))} onClose={() => setPasswordOpen(false)} />}
   </main>
 }
