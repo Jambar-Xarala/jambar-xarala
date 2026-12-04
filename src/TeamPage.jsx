@@ -60,6 +60,13 @@ function safeUrl(value) {
   }
 }
 
+// Un lien collé sans protocole (« www.linkedin.com/in/nom ») est complété en https://.
+function completeUrl(value) {
+  const link = (value || '').trim()
+  if (!link || /^[a-z][a-z\d+.-]*:/i.test(link)) return link
+  return `https://${link.replace(/^\/+/, '')}`
+}
+
 const initials = (profile) => `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase()
 
 // Ajout et modification d'un membre, dans le même panneau latéral que le mot de passe.
@@ -100,9 +107,10 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
       setValidationError('Renseignez le prénom, le nom et le poste.')
       return
     }
-    const links = [draft.linkedin_url, draft.portfolio_url]
-    if (links.some((link) => !safeUrl(link))) {
-      setValidationError('Chaque lien doit commencer par https:// ou http://.')
+    const ready = { ...draft, linkedin_url: completeUrl(draft.linkedin_url), portfolio_url: completeUrl(draft.portfolio_url) }
+    setDraft(ready)
+    if (!safeUrl(ready.linkedin_url) || !safeUrl(ready.portfolio_url)) {
+      setValidationError('Un des liens n’est pas valide. Exemple : www.linkedin.com/in/votre-nom')
       return
     }
     if (photo && (!photo.type.startsWith('image/') || photo.size > 5 * 1024 * 1024)) {
@@ -110,7 +118,7 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
       return
     }
     setValidationError('')
-    if (await onSave(draft, photo)) close(true)
+    if (await onSave(ready, photo)) close(true)
   }
 
   async function remove(close) {
@@ -156,8 +164,8 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
       <label>À propos<textarea rows="7" maxLength={bioMaxLength} placeholder="Quelques mots sur son parcours et son expertise…" value={draft.bio || ''} onChange={(event) => update('bio', event.target.value)} /><small className="team-field-count">{(draft.bio || '').length} / {bioMaxLength} caractères</small></label>
 
       <p className="member-section">Liens</p>
-      <label>LinkedIn<input type="url" inputMode="url" placeholder="https://linkedin.com/in/…" value={draft.linkedin_url || ''} onChange={(event) => update('linkedin_url', event.target.value)} /></label>
-      <label>Portfolio ou site<input type="url" inputMode="url" placeholder="https://" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} /></label>
+      <label>LinkedIn<input type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="www.linkedin.com/in/…" value={draft.linkedin_url || ''} onChange={(event) => update('linkedin_url', event.target.value)} onBlur={(event) => update('linkedin_url', completeUrl(event.target.value))} /></label>
+      <label>Portfolio ou site<input type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="www.exemple.com" value={draft.portfolio_url || ''} onChange={(event) => update('portfolio_url', event.target.value)} onBlur={(event) => update('portfolio_url', completeUrl(event.target.value))} /></label>
 
       <FormError message={validationError || error} />
     </form>}
@@ -165,27 +173,12 @@ function ProfileEditor({ profile, onSave, onDelete, onClose, busy, error }) {
 }
 
 // La fiche s'incline vers le pointeur ; au doigt, c'est l'oscillation CSS qui montre le relief.
-function tiltCard(event) {
-  if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const el = event.currentTarget
-  const box = el.getBoundingClientRect()
-  const x = (event.clientX - box.left) / box.width
-  const y = (event.clientY - box.top) / box.height
-  el.style.setProperty('--ry', `${(x - 0.5) * 18}deg`)
-  el.style.setProperty('--rx', `${(0.5 - y) * 14}deg`)
-  el.style.setProperty('--gx', `${x * 100}%`)
-  el.style.setProperty('--gy', `${y * 100}%`)
-}
-
-function resetTilt(event) {
-  event.currentTarget.style.setProperty('--rx', '0deg')
-  event.currentTarget.style.setProperty('--ry', '0deg')
-}
-
 function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMoveDown }) {
   const [open, setOpen] = useState(false)
   const [clamped, setClamped] = useState(false)
+  const [visible, setVisible] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const bio = useRef(null)
+  const card = useRef(null)
   const fullName = `${profile.first_name} ${profile.last_name}`.trim()
 
   // « Lire la suite » seulement si la bio dépasse vraiment les 3 lignes à la largeur affichée.
@@ -199,26 +192,26 @@ function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMo
     return () => observer.disconnect()
   }, [profile.bio])
 
-  return <article className="team-card" style={{ '--card-delay': `${Math.min(index, 8) * 70}ms`, '--sway-delay': `${index * -2.3}s` }}>
-    <div className="team-card-photo" onPointerMove={tiltCard} onPointerLeave={resetTilt}>
-      <div className="team-card-stage">
-        <div className="team-card-sway">
-          <div className="team-card-face">
-            {profile.avatar_path
-              ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
-              : <div className="team-avatar-placeholder" />}
-          </div>
-          {profile.avatar_path
-            ? <span className="team-card-frame" aria-hidden="true" />
-            : <div className="team-avatar-depth" aria-hidden="true">
-              <span className="team-avatar-ring" />
-              <i /><i /><i /><i /><i />
-              <span className="team-avatar-initials">{initials(profile)}</span>
-            </div>}
-          <span className="team-card-glare" aria-hidden="true" />
-          <span className="team-card-stripe" aria-hidden="true" />
-        </div>
-      </div>
+  // La fiche apparaît quand elle entre à l'écran (au défilement de la page ou du carrousel).
+  useEffect(() => {
+    const el = card.current
+    if (!el || visible) return undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setVisible(true)
+      observer.disconnect()
+    }, { threshold: 0.15 })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [visible])
+
+  return <article ref={card} className={visible ? 'team-card is-visible' : 'team-card'} style={{ '--card-delay': `${(index % 4) * 90}ms` }}>
+    <div className="team-card-photo">
+      {profile.avatar_path
+        ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
+        : <div className="team-avatar-placeholder" aria-hidden="true"><span>{initials(profile)}</span></div>}
+      <span className="team-card-index" aria-hidden="true">JX / {String(index + 1).padStart(2, '0')}</span>
+      <span className="team-card-stripe" aria-hidden="true" />
       {isAdmin && <div className="team-card-admin">
         <button className="team-icon-button" type="button" onClick={() => onMove(profile, -1)} disabled={!canMoveUp} aria-label={`Monter ${fullName}`}><ArrowUp size={16} /></button>
         <button className="team-icon-button" type="button" onClick={() => onMove(profile, 1)} disabled={!canMoveDown} aria-label={`Descendre ${fullName}`}><ArrowDown size={16} /></button>
@@ -226,14 +219,15 @@ function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMo
       </div>}
     </div>
     <div className="team-card-copy">
-      <div className="team-card-index">JX / {String(index + 1).padStart(2, '0')}</div>
-      <h2>{fullName}</h2>
-      <p className="team-card-position">{profile.position}</p>
-      {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'}>{profile.bio}</p>}
-      {(clamped || open) && <button className="team-card-more" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Réduire' : 'Lire la suite'}</button>}
+      <div className="team-card-text">
+        <h2>{fullName}</h2>
+        <p className="team-card-position">{profile.position}</p>
+        {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'}>{profile.bio}</p>}
+        {(clamped || open) && <button className="team-card-more" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Réduire' : 'Lire la suite'}</button>}
+      </div>
       {(profile.linkedin_url || profile.portfolio_url) && <div className="team-profile-links">
-        {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer"><Link2 size={15} /> LinkedIn <ArrowUpRight size={13} /></a>}
-        {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer"><Globe2 size={15} /> Portfolio <ArrowUpRight size={13} /></a>}
+        {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noreferrer" aria-label={`LinkedIn de ${fullName}`}><Link2 size={14} /> LinkedIn</a>}
+        {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer" aria-label={`Portfolio de ${fullName}`}><Globe2 size={14} /> Portfolio</a>}
       </div>}
     </div>
   </article>
