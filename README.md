@@ -73,9 +73,9 @@ Le serveur n'a besoin ni du code ni de Node : seulement Docker, ce compose et l'
 **Sur le serveur** (Docker et Nginx déjà installés) :
 
 1. Créez le dossier de déploiement : `sudo mkdir -p /opt/jambar-xarala && sudo chown $USER: /opt/jambar-xarala`. Le workflow y copie lui-même `docker-compose.prod.yml` ; ajoutez-y un fichier `.env` avec `PORT=...` seulement si le port 8091 est déjà pris.
-2. Dans Cloudflare : enregistrements DNS `jambarxarala2026.com` et `www` vers l'IP du serveur, proxy activé (nuage orange), SSL/TLS en mode **Full (strict)**, puis SSL/TLS > Origin Server > Create Certificate.
+2. Dans Cloudflare : enregistrements DNS `jambar-xarala.sn` et `www` vers l'IP du serveur, proxy activé (nuage orange), SSL/TLS en mode **Full (strict)**, puis SSL/TLS > Origin Server > Create Certificate.
 3. Copiez ce certificat d'origine dans `/etc/nginx/ssl/jambar-xarala/` et installez le site Nginx fourni dans [`deploy/nginx-site.conf`](./deploy/nginx-site.conf) (commandes en tête du fichier).
-4. Dans Supabase, ajoutez `https://jambarxarala2026.com/jx-admin` aux Redirect URLs (voir `supabase/README.md`).
+4. Dans Supabase, ajoutez `https://jambar-xarala.sn/jx-admin` aux Redirect URLs (voir `supabase/README.md`).
 
 ### Exploitation
 

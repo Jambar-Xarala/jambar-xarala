@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { configured, request } from './supabase.js'
 
 export const defaultSettings = {
-  contact_email: 'contact@jambarxarala2026.com',
+  contact_email: 'contact@jambar-xarala.sn',
   phone: '77 927 07 07',
   address: 'Ouakam, Cité ASECNA, Villa n°16',
   city: 'Dakar',

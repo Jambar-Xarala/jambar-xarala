@@ -174,7 +174,7 @@ grant select, delete on public.contact_requests to authenticated;
 -- Coordonnées et mentions légales affichées sur le site, modifiables depuis /jx-admin.
 create table if not exists public.site_settings (
   id integer primary key check (id = 1),
-  contact_email text not null default 'contact@jambarxarala2026.com' check (char_length(contact_email) <= 254 and contact_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  contact_email text not null default 'contact@jambar-xarala.sn' check (char_length(contact_email) <= 254 and contact_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   phone text not null default '77 927 07 07' check (char_length(btrim(phone)) between 6 and 40),
   address text not null default 'Ouakam, Cité ASECNA, Villa n°16' check (char_length(btrim(address)) between 3 and 200),
   city text not null default 'Dakar' check (char_length(btrim(city)) between 2 and 80),

@@ -23,7 +23,7 @@ Seuls les comptes ajoutés dans `public.team_admins` peuvent modifier ces conten
    VITE_SUPABASE_ANON_KEY=VOTRE_CLE_PUBLISHABLE_OU_ANON
    ```
 
-4. Dans **Authentication → URL Configuration → Redirect URLs**, ajoutez `https://VOTRE-DOMAINE/jx-admin` (et `http://localhost:5173/jx-admin` pour tester en local). C'est l'adresse où ramène le lien « Mot de passe oublié ».
+4. Dans **Authentication → URL Configuration → Redirect URLs**, mettez la Site URL `https://jambar-xarala.sn` et ajoutez `https://jambar-xarala.sn/jx-admin` (et `http://localhost:5173/jx-admin` pour tester en local). C'est l'adresse où ramène le lien « Mot de passe oublié ».
 
 ## 2. Créer les administrateurs
 
