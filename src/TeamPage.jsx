@@ -207,14 +207,24 @@ function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMo
 
   const number = String(index + 1).padStart(2, '0')
 
+  // Bio dépliée : un fondu en bas signale la suite, il disparaît une fois en bas du texte.
+  function markBioEnd(event) {
+    const el = event.currentTarget
+    el.classList.toggle('is-end', el.scrollTop + el.clientHeight >= el.scrollHeight - 4)
+  }
+
   // La carte arrive de dos (logo J@mbAR_Xarala) et fait un tour pour montrer le membre.
   return <article ref={card} className={visible ? 'team-card is-visible' : 'team-card'} style={{ '--card-delay': `${(index % 4) * 120}ms` }}>
     <div className="team-card-inner">
       <div className="team-card-front">
         <div className="team-card-photo">
-          {profile.avatar_path
-            ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
-            : <div className="team-avatar-placeholder" aria-hidden="true"><span>{initials(profile)}</span></div>}
+          <div className="team-card-avatar">
+            <div className="team-card-avatar-clip">
+              {profile.avatar_path
+                ? <img src={publicImage(profile.avatar_path)} alt={`Portrait de ${fullName}`} loading="lazy" />
+                : <span className="team-card-initials" aria-hidden="true">{initials(profile)}</span>}
+            </div>
+          </div>
           <span className="team-card-index" aria-hidden="true">JX / {number}</span>
           <span className="team-card-stripe" aria-hidden="true" />
           {isAdmin && <div className="team-card-admin">
@@ -227,7 +237,7 @@ function ProfileCard({ profile, index, isAdmin, onEdit, onMove, canMoveUp, canMo
           <div className="team-card-text">
             <h2>{fullName}</h2>
             <p className="team-card-position">{profile.position}</p>
-            {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'}>{profile.bio}</p>}
+            {profile.bio && <p ref={bio} className={open ? 'team-card-bio is-open' : 'team-card-bio'} onScroll={markBioEnd}>{profile.bio}</p>}
             {(clamped || open) && <button className="team-card-more" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? 'Réduire' : 'Lire la suite'}</button>}
           </div>
           {(profile.linkedin_url || profile.portfolio_url) && <div className="team-profile-links">
@@ -512,7 +522,7 @@ export default function TeamPage({ mode = 'public' }) {
     <div className="team-topline"><a href="/" className="team-back-link"><ArrowLeft size={15} /> Retour au site</a><a href="/" className="team-wordmark">J@mbAR<span>_Xarala</span></a><div className="team-account">
       {isAdmin
         ? <><span className="team-admin-badge">Mode édition</span><button className="team-account-button" type="button" onClick={() => setPasswordOpen(true)} aria-label="Changer le mot de passe" title="Changer le mot de passe"><KeyRound size={15} /> Mot de passe</button><button className="team-account-button" type="button" onClick={logout} title="Déconnexion"><LogOut size={15} /> Déconnexion</button></>
-        : <a className="team-account-button" href="/#contact">Nous contacter <ArrowUpRight size={14} /></a>}
+        : null}
     </div></div>
 
     <section className="team-hero">

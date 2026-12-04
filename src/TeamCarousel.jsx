@@ -67,7 +67,8 @@ export default function TeamCarousel({ label, children }) {
   useEffect(() => {
     if (stopped || hovered || !inView || !view.overflow) return undefined
     const timer = setInterval(() => {
-      if (document.hidden) return
+      // Pas de défilement pendant qu'une fiche est dépliée (bio en cours de lecture).
+      if (document.hidden || root.current?.querySelector('[aria-expanded="true"]')) return
       const { atEnd, index } = latest.current
       goTo(atEnd ? 0 : index + 1)
     }, AUTOPLAY_DELAY)
